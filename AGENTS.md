@@ -62,6 +62,7 @@ const tenant = tenantFromUser(currentUser);
 | `locations` | CRUD `/locations` | General-purpose locations scoped to org |
 | `provision` | `POST /provision` (202), `GET /provision/health`, `GET /provision/status/:code`, `POST /provision/:code/resume`, `DELETE /provision/:code` | Native tenant provisioning/teardown (identity + rxsoft + EMR). Async durable job (`provisioning_jobs`) + in-process worker. Public, gated by `ONBOARD_ORGANISATIONS_ENABLED` |
 | `auth` onboarding | `POST /auth/onboard-organization` (`@Public()`, 202) | Queues self-serve organisation signup; client polls `/provision/status/:code` |
+| `oauth-callbacks` | `POST /auth/:provider/deauthorize`, `POST /auth/:provider/data-deletion`, `GET /auth/:provider/data-deletion/status/:code` | Provider-agnostic app-level callbacks (`@Public()`, authenticated by the provider's signed payload). Rows land in `provider_data_requests`; deletion is recorded as `received` for a worker/operator — the endpoint never destroys data itself. New providers = a `SignedRequestVerifier` implementation + module wiring |
 
 ### Session audit (`user_sessions`)
 
