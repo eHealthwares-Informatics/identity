@@ -24,7 +24,22 @@ export type ClaimRequest = {
   artifactType: string;
   artifactId: string;
   createdBy?: string | null;
+  /** Identity role this artifact grants (defaults per module/type). */
+  roleCode?: string | null;
 };
+
+/** Role an artifact confers on the person it links to. */
+const DEFAULT_ROLE_BY_ARTIFACT: Record<string, string> = {
+  'emr:patient': 'patient',
+  'emr:staff': 'doctor',
+  'lis:patient': 'patient',
+  'conversation:participant': 'patient',
+  'rxsoft:customer': 'customer',
+};
+
+function defaultRole(module: string, artifactType: string): string {
+  return DEFAULT_ROLE_BY_ARTIFACT[`${module}:${artifactType}`] ?? artifactType;
+}
 
 export type Owner = {
   module: string;
@@ -147,12 +162,15 @@ export class IdentityRegistryService {
           createdBy: request.createdBy ?? null,
         }),
       );
+      const role = request.roleCode ?? defaultRole(request.module, request.artifactType);
+      await this.grantRole(user.id, org, role);
       await this.record('identity.person.linked', {
         userId: user.id,
         linkId: link.id,
+        roleCode: role,
         ...request,
       });
-      return { userId: user.id, linked: true, created: false };
+      return { userId: user.id, linked: true, created: false, roleCode: role };
     }
 
     // Identity user first: a patient with no login still becomes a person.
@@ -172,12 +190,15 @@ export class IdentityRegistryService {
         createdBy: request.createdBy ?? null,
       }),
     );
+    const role = request.roleCode ?? defaultRole(request.module, request.artifactType);
+    await this.grantRole(shadowId, org, role);
     await this.record('identity.person.created', {
       userId: shadowId,
       linkId: link.id,
+      roleCode: role,
       ...request,
     });
-    return { userId: shadowId, linked: true, created: true };
+    return { userId: shadowId, linked: true, created: true, roleCode: role };
   }
 
   /**
@@ -265,6 +286,27 @@ export class IdentityRegistryService {
       duplicates: rows.length,
     });
     return { duplicates: rows.length, rows };
+  }
+
+  /**
+   * Give the person the role their new artifact implies.
+   *
+   * A phone that already exists in identity is not a new person: the module is
+   * another hat the same person wears, so linking adds the role instead.
+   */
+  private async grantRole(userId: string, organizationId: string | null, roleCode: string) {
+    const rows = await this.dataSource.query(
+      `select id from roles where code = $1 and ($2::uuid is null or organization_id = $2) limit 1`,
+      [roleCode, organizationId],
+    );
+    if (!rows.length) {
+      this.logger.warn(`[registry] role "${roleCode}" is not provisioned for this organisation`);
+      return;
+    }
+    await this.dataSource.query(
+      `insert into user_roles (user_id, role_id) values ($1, $2) on conflict do nothing`,
+      [userId, rows[0].id],
+    );
   }
 
   private async record(eventType: string, payload: Record<string, any>) {
