@@ -4,11 +4,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TypeOrmModuleOptions } from '@nestjs/typeorm/dist/interfaces/typeorm-options.interface';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
+import { RegistryModule } from './modules/registry/registry.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { RoleRequestsModule } from './modules/role-requests/role-requests.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { LocationsModule } from './modules/locations/locations.module';
 import { ProvisionModule } from './modules/provision/provision.module';
+import { OAuthCallbacksModule } from './modules/oauth-callbacks/oauth-callbacks.module';
 import { OrganizationDomainResolverMiddleware } from './common/middleware/organization-domain.resolver.middleware';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 import { RequestContextModule } from './common/request-context/request-context.module';
@@ -60,11 +62,13 @@ const provisionedConnection = (envPrefix: string, defaultDb: string) =>
     provisionedConnection('EMR', 'emr'),
     AuthModule,
     UsersModule,
+    RegistryModule,
     RolesModule,
     RoleRequestsModule,
     OrganizationsModule,
     LocationsModule,
     ProvisionModule,
+    OAuthCallbacksModule,
   ],
 })
 export class AppModule implements NestModule {

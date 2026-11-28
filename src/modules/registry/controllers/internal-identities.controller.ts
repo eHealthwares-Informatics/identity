@@ -1,0 +1,55 @@
+import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { IdentityRegistryService } from '../services/identity-registry.service';
+
+type LookupDto = {
+  organizationId?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  username?: string | null;
+};
+
+type ClaimDto = LookupDto & {
+  name?: string;
+  module: string;
+  artifactType: string;
+  artifactId: string;
+  createdBy?: string | null;
+};
+
+/**
+ * Internal registry API for the other services.
+ *
+ * Lookup is a POST so phone numbers never appear in a URL or an access log.
+ * Claim is the enforcement point: a clash returns 409 with the current owner and
+ * is written to the identity outbox for audit.
+ */
+@ApiTags('identities')
+@Controller('internal/identities')
+export class InternalIdentitiesController {
+  constructor(private readonly registry: IdentityRegistryService) {}
+
+  @Post('lookup')
+  @ApiOperation({ summary: 'Who owns this phone/email/username in the org?' })
+  lookup(@Body() dto: LookupDto) {
+    return this.registry.lookup(dto);
+  }
+
+  @Post('claim')
+  @ApiOperation({ summary: 'Link a module artifact to a person (or create one)' })
+  claim(@Body() dto: ClaimDto) {
+    return this.registry.claim(dto);
+  }
+
+  @Post('reconcile')
+  @ApiOperation({ summary: 'Run the duplicate scan (also the fresh-DB backfill)' })
+  reconcile(@Body() dto: { organizationId?: string | null }) {
+    return this.registry.reconcile(dto?.organizationId ?? null);
+  }
+
+  @Get(':userId')
+  @ApiOperation({ summary: 'A person and every module artifact linked to them' })
+  person(@Param('userId') userId: string) {
+    return this.registry.person(userId);
+  }
+}
