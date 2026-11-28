@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IdentityRegistryService } from '../services/identity-registry.service';
+import { InternalApiKeyGuard } from '../guards/internal-api-key.guard';
 
 type LookupDto = {
   organizationId?: string | null;
@@ -25,6 +26,7 @@ type ClaimDto = LookupDto & {
  * is written to the identity outbox for audit.
  */
 @ApiTags('identities')
+@UseGuards(InternalApiKeyGuard)
 @Controller('internal/identities')
 export class InternalIdentitiesController {
   constructor(private readonly registry: IdentityRegistryService) {}
@@ -45,6 +47,25 @@ export class InternalIdentitiesController {
   @ApiOperation({ summary: 'Run the duplicate scan (also the fresh-DB backfill)' })
   reconcile(@Body() dto: { organizationId?: string | null }) {
     return this.registry.reconcile(dto?.organizationId ?? null);
+  }
+
+  @Post('backfill')
+  @ApiOperation({ summary: 'Claim a batch of existing artifacts (fresh-DB backfill)' })
+  backfill(
+    @Body()
+    dto: {
+      organizationId?: string | null;
+      artifacts: Array<{
+        module: string;
+        artifactType: string;
+        artifactId: string;
+        name?: string;
+        phone?: string | null;
+        email?: string | null;
+      }>;
+    },
+  ) {
+    return this.registry.backfill(dto?.organizationId ?? null, dto?.artifacts ?? []);
   }
 
   @Get(':userId')

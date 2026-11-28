@@ -180,6 +180,62 @@ export class IdentityRegistryService {
     return { userId: shadowId, linked: true, created: true };
   }
 
+  /**
+   * Claim every existing artifact in one pass.
+   *
+   * Blocking can only be trusted once the registry knows about the rows that
+   * already exist, so a fresh database is backfilled before enforcement is
+   * relied upon. Ambiguous artifacts (a contact already linked elsewhere) are
+   * reported, never merged.
+   */
+  async backfill(
+    organizationId: string | null,
+    artifacts: Array<{
+      module: string;
+      artifactType: string;
+      artifactId: string;
+      name?: string;
+      phone?: string | null;
+      email?: string | null;
+    }>,
+  ) {
+    let linked = 0;
+    const conflicts: Array<{ artifactId: string; owner: unknown }> = [];
+
+    for (const artifact of artifacts) {
+      try {
+        await this.claim({
+          organizationId,
+          name: artifact.name,
+          phone: artifact.phone,
+          email: artifact.email,
+          module: artifact.module,
+          artifactType: artifact.artifactType,
+          artifactId: artifact.artifactId,
+          createdBy: 'backfill',
+        });
+        linked += 1;
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          const response = error.getResponse() as Record<string, any>;
+          conflicts.push({
+            artifactId: artifact.artifactId,
+            owner: response?.conflict ?? null,
+          });
+          continue;
+        }
+        throw error;
+      }
+    }
+
+    await this.record('identity.backfill.completed', {
+      organizationId,
+      linked,
+      conflicts: conflicts.length,
+    });
+    return { linked, conflicts: conflicts.length, details: conflicts };
+  }
+
   /** A person with every link — what the UI badge renders. */
   async person(userId: string) {
     const [row] = await this.dataSource.query(
