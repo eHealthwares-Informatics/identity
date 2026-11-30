@@ -12,6 +12,7 @@ import { OnboardOrganisationService } from './services/onboard-organisation.serv
 import { ShopperAuthService } from './services/shopper-auth.service';
 import { WebsiteAuthService } from './services/website-auth.service';
 import { WebsiteAccountService } from './services/website-account.service';
+import { OAuthCodeExchangeService } from './services/oauth-code-exchange.service';
 import { ConversationClient } from './services/conversation-client.service';
 import { JwtTokenIssuerService } from './services/jwt-token-issuer.service';
 import { Sha256PasswordHasherService } from './services/sha256-password-hasher.service';
@@ -73,6 +74,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
     ShopperAuthService,
     WebsiteAuthService,
     WebsiteAccountService,
+    OAuthCodeExchangeService,
     ConversationClient,
     LogoutUseCase,
     LogoutAllUseCase,
