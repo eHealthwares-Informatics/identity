@@ -105,6 +105,49 @@ export function countRemainingSql(step: CleanupStep): string {
   return `SELECT COUNT(*) AS remaining FROM "${step.table}" WHERE ${step.where}`;
 }
 
+/**
+ * Table names in this database that carry an `organization_id` column. The
+ * teardown's generic safety net uses it to remove org-scoped rows from tables
+ * the explicit, dependency-ordered list does not name (transactional tables,
+ * audit trails, and anything added to the schema later) so an onboarding
+ * artifact can never outlive the tenant. Best-effort: introspection failures
+ * yield an empty list rather than aborting the cleanup.
+ */
+export async function orgScopedTables(dataSource: DataSource): Promise<string[]> {
+  const driver = driverOf(dataSource);
+  if (driver === 'sqlite') {
+    const rows = await dataSource.query(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
+    );
+    const out: string[] = [];
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const table = String((row as { name?: unknown })?.name ?? '');
+      if (!table) continue;
+      try {
+        const cols = await dataSource.query(`PRAGMA table_info("${table}")`);
+        if (
+          (Array.isArray(cols) ? cols : []).some(
+            (c: { name?: unknown }) => c?.name === 'organization_id',
+          )
+        ) {
+          out.push(table);
+        }
+      } catch {
+        // table cannot be introspected — skip it
+      }
+    }
+    return out;
+  }
+  const rows = await dataSource.query(
+    "SELECT table_name FROM information_schema.columns " +
+      "WHERE table_schema = 'public' AND column_name = 'organization_id' " +
+      'ORDER BY table_name',
+  );
+  return (Array.isArray(rows) ? rows : [])
+    .map((r: { table_name?: unknown }) => r?.table_name)
+    .filter((t): t is string => typeof t === 'string' && t.length > 0);
+}
+
 const LOCK_TIMEOUT = '55P03';
 const STATEMENT_TIMEOUT = '57014';
 
@@ -180,6 +223,37 @@ export class DeprovisionCleaner {
       results.push(await this.cleanTable(step, orgId));
     }
     return results;
+  }
+
+  // Deletes every step, retrying the ones that could not be removed until a
+  // full pass makes no progress. This lets the caller hand over an unordered set
+  // of tables: a row blocked by a foreign key from another table in the set
+  // succeeds on a later pass once its referrer is gone, so the generic
+  // org-scoped safety net needs no hand-maintained ordering. Returns one result
+  // per input step (in input order); anything still undeleted is reported.
+  async runSweep(
+    steps: CleanupStep[],
+    orgId: string,
+    maxPasses = 5,
+  ): Promise<CleanupResult[]> {
+    const final = new Map<CleanupStep, CleanupResult>();
+    let pending = [...steps];
+    for (let pass = 0; pass < maxPasses && pending.length > 0; pass++) {
+      if (this.budgetExhausted) break;
+      const results = await this.run(pending, orgId);
+      const next: CleanupStep[] = [];
+      results.forEach((result, index) => {
+        const step = pending[index];
+        final.set(step, result);
+        if (result.outcome !== 'cleaned') next.push(step);
+      });
+      // No table could be deleted this pass: stop rather than spin.
+      if (next.length === pending.length) break;
+      pending = next;
+    }
+    return steps
+      .map((step) => final.get(step))
+      .filter((result): result is CleanupResult => Boolean(result));
   }
 
   async cleanTable(step: CleanupStep, orgId: string): Promise<CleanupResult> {

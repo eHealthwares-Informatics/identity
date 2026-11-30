@@ -11,6 +11,7 @@ import { OrganizationsModule } from './modules/organizations/organizations.modul
 import { LocationsModule } from './modules/locations/locations.module';
 import { ProvisionModule } from './modules/provision/provision.module';
 import { OAuthCallbacksModule } from './modules/oauth-callbacks/oauth-callbacks.module';
+import { ProviderConnectionsModule } from './modules/provider-connections/provider-connections.module';
 import { OrganizationDomainResolverMiddleware } from './common/middleware/organization-domain.resolver.middleware';
 import { RequestContextMiddleware } from './common/middleware/request-context.middleware';
 import { RequestContextModule } from './common/request-context/request-context.module';
@@ -69,6 +70,7 @@ const provisionedConnection = (envPrefix: string, defaultDb: string) =>
     LocationsModule,
     ProvisionModule,
     OAuthCallbacksModule,
+    ProviderConnectionsModule,
   ],
 })
 export class AppModule implements NestModule {

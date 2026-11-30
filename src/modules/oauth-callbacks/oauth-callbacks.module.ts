@@ -31,6 +31,6 @@ import { OAuthCallbackService } from './services/oauth-callback.service';
       useFactory: (facebook: FacebookSignedRequestVerifier) => [facebook],
     },
   ],
-  exports: [OAuthCallbackService],
+  exports: [OAuthCallbackService, SignedRequestVerifierRegistry],
 })
 export class OAuthCallbacksModule {}

@@ -63,6 +63,7 @@ const tenant = tenantFromUser(currentUser);
 | `provision` | `POST /provision` (202), `GET /provision/health`, `GET /provision/status/:code`, `POST /provision/:code/resume`, `DELETE /provision/:code` | Native tenant provisioning/teardown (identity + rxsoft + EMR). Async durable job (`provisioning_jobs`) + in-process worker. Public, gated by `ONBOARD_ORGANISATIONS_ENABLED` |
 | `auth` onboarding | `POST /auth/onboard-organization` (`@Public()`, 202) | Queues self-serve organisation signup; client polls `/provision/status/:code` |
 | `oauth-callbacks` | `POST /auth/:provider/deauthorize`, `POST /auth/:provider/data-deletion`, `GET /auth/:provider/data-deletion/status/:code` | Provider-agnostic app-level callbacks (`@Public()`, authenticated by the provider's signed payload). Rows land in `provider_data_requests`; deletion is recorded as `received` for a worker/operator — the endpoint never destroys data itself. New providers = a `SignedRequestVerifier` implementation + module wiring |
+| `provider-connections` | `POST /auth/:provider/business-connection`, `GET /auth/:provider/business-connection/:id`, `GET /auth/business-connections`, `POST /auth/business-connections/:id/revoke` | Business grants (Facebook Login for Business → WhatsApp assets) in `provider_connections`. Separate from `user_sessions`: these tokens identify a company's assets, never a person, and are never exchanged for a JWT. Reconnecting upserts by (provider, provider user id); the access token is write-only over the API |
 
 ### Session audit (`user_sessions`)
 

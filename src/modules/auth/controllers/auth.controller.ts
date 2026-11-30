@@ -9,6 +9,7 @@ import {
   HttpStatus,
   Inject,
   Logger,
+  Param,
   Post,
   Query,
   UseGuards,
@@ -50,6 +51,8 @@ import {
 import { WebsiteAuthService } from '../services/website-auth.service';
 import { WebsiteAccountService } from '../services/website-account.service';
 import { OnboardOrganisationDto } from '../dto/onboard-organisation.dto';
+import { OAuthCodeExchangeDto } from '../dto/oauth-code-exchange.dto';
+import { OAuthCodeExchangeService } from '../services/oauth-code-exchange.service';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
@@ -105,6 +108,7 @@ export class AuthController {
     @Inject(TOKEN_ISSUER)
     private readonly tokenIssuer: TokenIssuerPort,
     private readonly loginSessionService: LoginSessionService,
+    private readonly oauthCodeExchangeService: OAuthCodeExchangeService,
   ) {
     this.logger = new Logger(AuthController.name);
   }
@@ -254,6 +258,20 @@ export class AuthController {
       payload.accessToken ?? '',
       payload.channel ?? 'website',
     );
+  }
+
+  @Public()
+  @Post('oauth/:provider/exchange')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Exchange an authorization code (+ PKCE verifier) for our own token pair — the browser never receives a provider token',
+  })
+  oauthCodeExchange(
+    @Param('provider') provider: string,
+    @Body() payload: OAuthCodeExchangeDto,
+  ): Promise<AuthResponseDto> {
+    return this.oauthCodeExchangeService.exchange(provider, payload);
   }
 
   @Public()

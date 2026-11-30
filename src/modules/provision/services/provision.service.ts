@@ -48,6 +48,7 @@ import {
   CleanupStep,
   DeprovisionCleaner,
   cleanupOptionsFromEnv,
+  orgScopedTables,
 } from './deprovision-cleanup';
 import { PASSWORD_HASHER } from '../../auth/services/identity.di-tokens';
 import type { PasswordHasherPort } from '../../auth/services/password-hasher.port';
@@ -1209,6 +1210,10 @@ export class ProvisionService {
       identityTable('auth_action_tokens', userScoped),
       identityTable('user_login_events', userScoped),
       identityTable('role_requests', userScoped),
+      // user_sessions carries organization_id (user_id has no FK) so the
+      // user-scoped predicate above misses it — remove the tenant's session
+      // audit explicitly.
+      identityTable('user_sessions', 'organization_id = $1'),
       identityTable('user_roles', userScoped),
       identityTable(
         'role_permissions',
@@ -1246,6 +1251,9 @@ export class ProvisionService {
       ['stock_locations', orgScoped],
       ['warehouses', orgScoped],
       ['parties', orgScoped],
+      // gl_accounts (the starter chart of accounts) is provisioned per org and
+      // is a leaf for the tables the provisioner writes.
+      ['gl_accounts', orgScoped],
     ];
     const backendResults = await cleaner.run(
       backendTables.map(([table, where]) => ({
@@ -1270,6 +1278,9 @@ export class ProvisionService {
       ['beds', orgScoped],
       ['wards', orgScoped],
       ['departments', orgScoped],
+      // Org-scoped onboarding side effects (audit trail + subscriptions).
+      ['audit_logs', orgScoped],
+      ['notification_subscriptions', orgScoped],
     ];
     const emrResults = await cleaner.run(
       emrTables.map(([table, where]) => ({
@@ -1281,7 +1292,53 @@ export class ProvisionService {
       org.id,
     );
 
-    const tables = [...identityResults, ...backendResults, ...emrResults];
+    // ── generic safety net: every other org-scoped table ──────────────────
+    // The explicit steps cover what the provisioner writes, in dependency
+    // order. This sweep removes any remaining row that carries organization_id
+    // (transactional tables, audit trails, future schema additions) so an
+    // onboarding artifact can never outlive the tenant. The cleaner retries the
+    // set in passes, so an FK between two swept tables resolves once its
+    // referrer is gone — no hand-maintained ordering needed here.
+    const explicitByTarget: Record<string, Set<string>> = {
+      identity: new Set(identitySteps.map((s) => s.table)),
+      backend: new Set(backendTables.map(([table]) => table)),
+      emr: new Set(emrTables.map(([table]) => table)),
+    };
+    const sweepTargets: Array<[string, DataSource]> = [
+      ['identity', identityDb],
+      ['backend', this.backendDb],
+      ['emr', this.emrDb],
+    ];
+    const sweepSteps: CleanupStep[] = [];
+    for (const [target, dataSource] of sweepTargets) {
+      if (!dataSource) continue;
+      let orgTables: string[] = [];
+      try {
+        orgTables = await orgScopedTables(dataSource);
+      } catch (err) {
+        this.logger.warn(
+          `[deprovision:${orgCode}] could not enumerate org-scoped ${target} tables: ` +
+            `${(err as Error).message}`,
+        );
+      }
+      for (const table of orgTables) {
+        if (explicitByTarget[target]?.has(table)) continue;
+        sweepSteps.push({
+          dataSource,
+          name: `${target}.${table}`,
+          table,
+          where: 'organization_id = $1',
+        });
+      }
+    }
+    const sweepResults = await cleaner.runSweep(sweepSteps, org.id);
+
+    const tables = [
+      ...identityResults,
+      ...backendResults,
+      ...emrResults,
+      ...sweepResults,
+    ];
     const failures = tables.filter((r) => r.outcome !== 'cleaned');
 
     // Drop the provisioning job before the organization row. If the job row
