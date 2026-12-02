@@ -1,4 +1,5 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
+import { RequestMetricsModule } from './common/request-metrics/request-metrics.module';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TypeOrmModuleOptions } from '@nestjs/typeorm/dist/interfaces/typeorm-options.interface';
@@ -39,6 +40,7 @@ const provisionedConnection = (envPrefix: string, defaultDb: string) =>
 
 @Module({
   imports: [
+    RequestMetricsModule.forRoot('identity'),
     ConfigModule.forRoot({ isGlobal: true }),
     RequestContextModule,
     TypeOrmModule.forRootAsync({
