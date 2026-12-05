@@ -2,7 +2,11 @@ import { Column, CreateDateColumn, DeleteDateColumn, Entity, Index, JoinTable, M
 
 @Entity('users')
 @Unique('uq_users_org_username', ['organizationId', 'username'])
-@Index('uq_users_email', ['email'], { unique: true })
+// Uniqueness is per organisation: the same clinician can belong to two tenants,
+// and the registry (registry.module.ts) treats a contact as free if no user in
+// *this* org owns it. A global email index contradicts that and 500s the second
+// org's invite. Emails are lowercased on every create path before they land here.
+@Index('uq_users_org_email', ['organizationId', 'email'], { unique: true })
 @Index('idx_users_oauth_identity', ['oauthProvider', 'oauthProviderId'])
 export class UserOrmEntity {
   @PrimaryGeneratedColumn('uuid')
