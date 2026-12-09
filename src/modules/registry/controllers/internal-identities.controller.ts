@@ -69,7 +69,9 @@ export class InternalIdentitiesController {
   }
 
   @Get(':userId')
-  @ApiOperation({ summary: 'A person and every module artifact linked to them' })
+  @ApiOperation({
+    summary: 'A person, their role codes and every module artifact linked to them',
+  })
   person(@Param('userId') userId: string) {
     return this.registry.person(userId);
   }

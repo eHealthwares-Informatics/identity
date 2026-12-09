@@ -257,7 +257,7 @@ export class IdentityRegistryService {
     return { linked, conflicts: conflicts.length, details: conflicts };
   }
 
-  /** A person with every link — what the UI badge renders. */
+  /** A person with every link and role code — what the UI badge and menus render. */
   async person(userId: string) {
     const [row] = await this.dataSource.query(
       `select id, username, email, phone, first_name, last_name, organization_id, is_active
@@ -269,7 +269,17 @@ export class IdentityRegistryService {
       where: { userId },
       order: { createdAt: 'ASC' },
     });
-    return { user: row, links };
+    // Role codes are what the conversation service needs to gate menus.
+    const roleRows = await this.dataSource.query(
+      `select r.code
+         from user_roles ur
+         join roles r on r.id = ur.role_id
+        where ur.user_id = $1
+        order by r.code`,
+      [userId],
+    );
+    const roles = (roleRows as Array<{ code: string }>).map((r) => r.code);
+    return { user: row, roles, links };
   }
 
   /** Backfill entry point for a fresh database: link artifacts to people. */
