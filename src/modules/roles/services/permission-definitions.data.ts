@@ -158,6 +158,7 @@ export const MODULE_PERMISSIONS: ModulePermissionDefinition[] = [
       { code: 'emr.appointment.read', name: 'Read Appointment', description: 'View appointments', resource: 'appointment', action: 'read' },
       { code: 'emr.visit.read', name: 'Read Visit', description: 'View patient visits', resource: 'visit', action: 'read' },
       { code: 'emr.encounter.read', name: 'Read Encounter', description: 'View clinical encounters', resource: 'encounter', action: 'read' },
+      { code: 'emr.encounter.create', name: 'Create Encounter', description: 'Record clinical encounters (e.g. consultations)', resource: 'encounter', action: 'create' },
       { code: 'emr.form.read', name: 'Read Form', description: 'View clinical form definitions', resource: 'form', action: 'read' },
       { code: 'emr.request.read', name: 'Read Request', description: 'View clinical requests', resource: 'request', action: 'read' },
     ],
