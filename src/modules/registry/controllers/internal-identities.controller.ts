@@ -1,7 +1,16 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IdentityRegistryService } from '../services/identity-registry.service';
 import { InternalApiKeyGuard } from '../guards/internal-api-key.guard';
+import { UpdateIdentityPhoneDto } from '../dto/update-identity-phone.dto';
 
 type LookupDto = {
   organizationId?: string | null;
@@ -66,6 +75,21 @@ export class InternalIdentitiesController {
     },
   ) {
     return this.registry.backfill(dto?.organizationId ?? null, dto?.artifacts ?? []);
+  }
+
+  @Patch(':userId/phone')
+  @ApiOperation({
+    summary: 'Update a person phone number (unique per organisation)',
+  })
+  updatePhone(
+    @Param('userId') userId: string,
+    @Body() dto: UpdateIdentityPhoneDto,
+  ) {
+    return this.registry.updatePhone({
+      userId,
+      phone: dto.phone,
+      organizationId: dto.organizationId,
+    });
   }
 
   @Get(':userId')
