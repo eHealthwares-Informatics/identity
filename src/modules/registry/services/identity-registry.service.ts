@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -280,6 +281,64 @@ export class IdentityRegistryService {
     );
     const roles = (roleRows as Array<{ code: string }>).map((r) => r.code);
     return { user: row, roles, links };
+  }
+
+  /**
+   * Change the person's phone number.
+   *
+   * The number is normalised before it is compared, so `0803...`, `234803...`
+   * and `+234 803...` all collide as they should. Uniqueness is per
+   * organisation: another person in the same organisation may not already hold
+   * the number. An `organizationId` is an assertion about the caller's tenant —
+   * a mismatch is reported as not found rather than revealing a cross-org user.
+   */
+  async updatePhone(input: {
+    userId: string;
+    phone: string;
+    organizationId?: string | null;
+  }): Promise<{ userId: string; phone: string }> {
+    const phone = normalizePhone(input.phone);
+    if (!phone) {
+      throw new BadRequestException('A phone number is required');
+    }
+
+    const [user] = await this.dataSource.query(
+      `select id, organization_id, phone from users
+        where id = $1 and deleted_at is null`,
+      [input.userId],
+    );
+    if (!user) throw new NotFoundException('Person not found');
+
+    if (
+      input.organizationId != null &&
+      user.organization_id !== input.organizationId
+    ) {
+      // Same response as "absent": the caller must not learn that a person
+      // with this id exists in another organisation.
+      throw new NotFoundException('Person not found');
+    }
+
+    const clash = await this.dataSource.query(
+      `select id from users
+        where deleted_at is null
+          and organization_id is not distinct from $1
+          and phone = $2
+          and id <> $3
+        limit 1`,
+      [user.organization_id, phone, input.userId],
+    );
+    if (clash.length) {
+      throw new ConflictException(
+        'That phone number is already in use in this organisation',
+      );
+    }
+
+    await this.dataSource.query(
+      `update users set phone = $2, updated_at = now() where id = $1`,
+      [input.userId, phone],
+    );
+
+    return { userId: input.userId, phone };
   }
 
   /** Backfill entry point for a fresh database: link artifacts to people. */

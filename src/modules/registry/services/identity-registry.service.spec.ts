@@ -1,4 +1,8 @@
-import { NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { IdentityRegistryService } from './identity-registry.service';
 
 const USER_ROW = {
@@ -88,5 +92,106 @@ describe('IdentityRegistryService.person', () => {
     await expect(service.person('missing')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+  });
+});
+
+describe('IdentityRegistryService.updatePhone', () => {
+  const PERSON = {
+    id: 'user-1',
+    organization_id: 'org-1',
+    phone: '+2348030000000',
+  };
+
+  function makeUpdatePhoneService(options: {
+    user?: typeof PERSON | null;
+    clash?: { id: string } | null;
+  }) {
+    const dataSource = {
+      query: jest.fn(async (sql: string, _params?: unknown[]) => {
+        if (sql.includes('update users')) return [];
+        if (sql.includes('phone = $2')) {
+          return options.clash ? [options.clash] : [];
+        }
+        if (sql.includes('from users')) {
+          return options.user === null ? [] : [options.user ?? PERSON];
+        }
+        return [];
+      }),
+    };
+    const links = { find: jest.fn(), findOne: jest.fn(), save: jest.fn() };
+    const outbox = { create: jest.fn(), save: jest.fn() };
+
+    const service = new IdentityRegistryService(
+      links as never,
+      outbox as never,
+      dataSource as never,
+    );
+    return { service, dataSource };
+  }
+
+  it('normalises the phone and updates the person', async () => {
+    const { service, dataSource } = makeUpdatePhoneService({});
+
+    const result = await service.updatePhone({
+      userId: 'user-1',
+      phone: '0803 000 0000',
+      organizationId: 'org-1',
+    });
+
+    expect(result).toEqual({ userId: 'user-1', phone: '+2348030000000' });
+    const update = dataSource.query.mock.calls.find(([sql]) =>
+      String(sql).includes('update users'),
+    );
+    expect(update?.[1]).toEqual(['user-1', '+2348030000000']);
+  });
+
+  it('rejects a phone already held by another person in the organisation', async () => {
+    const { service, dataSource } = makeUpdatePhoneService({
+      clash: { id: 'user-2' },
+    });
+
+    await expect(
+      service.updatePhone({ userId: 'user-1', phone: '08030000000' }),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(
+      dataSource.query.mock.calls.some(([sql]) =>
+        String(sql).includes('update users'),
+      ),
+    ).toBe(false);
+  });
+
+  it('returns not found when the person does not exist', async () => {
+    const { service } = makeUpdatePhoneService({ user: null });
+
+    await expect(
+      service.updatePhone({ userId: 'missing', phone: '08030000000' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('hides a person from another organisation behind not found', async () => {
+    const { service, dataSource } = makeUpdatePhoneService({});
+
+    await expect(
+      service.updatePhone({
+        userId: 'user-1',
+        phone: '08030000000',
+        organizationId: 'org-2',
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    expect(
+      dataSource.query.mock.calls.some(([sql]) => String(sql).includes('phone = $2')),
+    ).toBe(false);
+  });
+
+  it('rejects an empty phone', async () => {
+    const { service, dataSource } = makeUpdatePhoneService({});
+
+    await expect(
+      service.updatePhone({ userId: 'user-1', phone: '   ' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(dataSource.query).not.toHaveBeenCalled();
   });
 });
