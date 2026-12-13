@@ -55,6 +55,7 @@ const tenant = tenantFromUser(currentUser);
 | Module | Endpoints | Description |
 |---|---|---|
 | `auth` | `POST /auth/login`, `POST /auth/refresh-token`, `GET /auth/me`, `GET /auth/sessions`, `GET /auth/me/activity`, `GET /auth/session-policy` | Login & token management |
+| `auth` phone OTP | `POST /auth/console/request-otp`, `POST /auth/console/verify-otp` | Console phone sign-in: resolves an existing staff account by phone (local / E.164 / `+234` spellings) and issues tokens with that account's roles. Never auto-registers; consumer-only accounts are refused. Registry shadow people (conversation participants) are activated once the phone is proven |
 | `users` | CRUD `/users` | User accounts with org/location assignment |
 | `roles` | CRUD `/roles` | Role definitions with permission codes |
 | `permissions` | `GET /permissions/modules` | Available permissions grouped by module |

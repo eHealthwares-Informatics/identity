@@ -33,6 +33,17 @@ const OTP_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const MAX_REQUESTS_PER_HOUR = 5;
 const MAX_VERIFY_ATTEMPTS = 5;
 const WEBSITE_ROLE = 'website_user';
+/**
+ * Roles that only ever belong to consumer (storefront / chat) accounts. A phone
+ * OTP on the admin console is only allowed when the account holds at least one
+ * role outside this set, so a shopper's number cannot open the back office.
+ */
+const CONSUMER_ROLE_CODES = new Set([
+  'mobile_shopper',
+  'website_user',
+  'customer',
+  'patient',
+]);
 
 /** OAuth sign-in channels. Each maps to its own org/role env overrides. */
 export type OAuthChannel = 'website' | 'console' | 'shopper' | 'emr';
@@ -285,6 +296,79 @@ export class WebsiteAuthService {
 
   /** Verify the OTP server-side and issue tokens for the phone's account. */
   async verifyOtpAndSignIn(rawPhone: string, code: string): Promise<WebsiteAuthResult> {
+    const phone = await this.consumeVerifiedOtp(rawPhone, code);
+    const user = await this.findOrCreateWebsiteUserByPhone(phone);
+    return this.issueForUser(user, { channel: 'website', method: 'otp' });
+  }
+
+  /**
+   * Send a console (admin console) OTP. Unlike the website/shopper flow the
+   * account is never auto-created: a phone number must already belong to a
+   * staff account so the caller signs in with the roles that account holds.
+   */
+  async requestConsoleOtp(
+    rawPhone: string,
+    channel: 'sms' | 'whatsapp' = 'sms',
+  ): Promise<{ sent: boolean; channel: string; code?: string }> {
+    const user = await this.findConsoleUserByPhone(rawPhone);
+    if (!user || !this.isConsoleUser(user)) {
+      throw new BadRequestException(
+        'No staff account is registered with that phone number.',
+      );
+    }
+    if (!user.isActive && user.passwordHash) {
+      throw new BadRequestException('This account is deactivated.');
+    }
+    return this.requestOtp(rawPhone, channel);
+  }
+
+  /**
+   * Verify a console OTP and sign the phone's staff account in with its own
+   * roles. A registry shadow person (created when a conversation participant is
+   * claimed) has no password and is inactive; proving control of the phone
+   * activates it rather than leaving the doctor locked out.
+   */
+  async verifyConsoleOtpAndSignIn(
+    rawPhone: string,
+    code: string,
+  ): Promise<WebsiteAuthResult> {
+    const phone = await this.consumeVerifiedOtp(rawPhone, code);
+    const user = await this.findConsoleUserByPhone(rawPhone);
+    if (!user || !this.isConsoleUser(user)) {
+      throw new BadRequestException(
+        'No staff account is registered with that phone number.',
+      );
+    }
+    if (!user.passwordHash) {
+      // Registry shadow person: activate now that the phone is proven.
+      const activated = new User(
+        user.id,
+        user.organizationId,
+        user.locationId,
+        user.username,
+        user.passwordHash,
+        true,
+        user.roleCodes,
+        user.roles,
+        user.phone,
+        user.email,
+        user.loginTimeoutMinutes,
+        user.profile,
+      );
+      const saved = await this.userRepository.update(activated);
+      return this.issueForUser(saved, { channel: 'console', method: 'otp' });
+    }
+    if (!user.isActive) {
+      throw new BadRequestException('This account is deactivated.');
+    }
+    return this.issueForUser(user, { channel: 'console', method: 'otp' });
+  }
+
+  /** Shared OTP verification: validates and consumes the newest live code. */
+  private async consumeVerifiedOtp(
+    rawPhone: string,
+    code: string,
+  ): Promise<string> {
     const phone = this.normalizePhone(rawPhone);
     const normalizedCode = code.trim();
 
@@ -316,9 +400,56 @@ export class WebsiteAuthService {
     }
 
     await this.otpRepo.update({ id: otp.id }, { consumedAt: new Date() });
+    return phone;
+  }
 
-    const user = await this.findOrCreateWebsiteUserByPhone(phone);
-    return this.issueForUser(user, { channel: 'website', method: 'otp' });
+  /** True when the account holds at least one non-consumer role. */
+  private isConsoleUser(user: User): boolean {
+    return (user.roleCodes ?? []).some(
+      (roleCode) => !CONSUMER_ROLE_CODES.has(roleCode),
+    );
+  }
+
+  /**
+   * Resolve a staff account by phone across the formats modules write:
+   * local (`0803…`), E.164 digits (`234803…`) and registry `+234…`.
+   * Organisation-scoped first, then global admins (organisationId null).
+   */
+  private async findConsoleUserByPhone(rawPhone: string): Promise<User | null> {
+    const candidates = this.phoneCandidates(rawPhone);
+    if (!candidates.length) return null;
+
+    for (const organizationId of [this.organizationId(), null]) {
+      for (const candidate of candidates) {
+        const user = await this.userRepository.findByPhone(
+          candidate,
+          organizationId,
+        );
+        if (user) return user;
+      }
+    }
+    return null;
+  }
+
+  /** Every stored spelling of the same Nigerian mobile number. */
+  private phoneCandidates(rawPhone: string): string[] {
+    const digits = String(rawPhone ?? '').replace(/\D/g, '');
+    if (!digits) return [];
+
+    const candidates = new Set<string>([digits]);
+    if (digits.startsWith('0') && digits.length === 11) {
+      const international = `234${digits.slice(1)}`;
+      candidates.add(international);
+      candidates.add(`+${international}`);
+    } else if (digits.startsWith('234') && digits.length === 13) {
+      candidates.add(`0${digits.slice(3)}`);
+      candidates.add(`+${digits}`);
+    } else if (/^[789]\d{9}$/.test(digits)) {
+      candidates.add(`0${digits}`);
+      candidates.add(`234${digits}`);
+      candidates.add(`+234${digits}`);
+    }
+    return [...candidates];
   }
 
   /** Sign in (or auto-register) via a verified Google identity. */
