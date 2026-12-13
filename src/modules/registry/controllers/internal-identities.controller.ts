@@ -71,6 +71,7 @@ export class InternalIdentitiesController {
         name?: string;
         phone?: string | null;
         email?: string | null;
+        roleCode?: string | null;
       }>;
     },
   ) {

@@ -207,6 +207,34 @@ export class AuthController {
     return this.websiteAuthService.verifyOtpAndSignIn(payload.phone, payload.code);
   }
 
+  // ── Console (admin) sign-in by phone + OTP ──────────────────
+
+  @Public()
+  @Post('console/request-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Send an OTP to a staff account phone number' })
+  consoleRequestOtp(@Body() payload: WebsiteRequestOtpDto) {
+    return this.websiteAuthService.requestConsoleOtp(
+      payload.phone,
+      payload.channel ?? 'sms',
+    );
+  }
+
+  @Public()
+  @Post('console/verify-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Verify the OTP and sign the staff account in with its own roles',
+  })
+  consoleVerifyOtp(
+    @Body() payload: WebsiteVerifyOtpDto,
+  ): Promise<AuthResponseDto> {
+    return this.websiteAuthService.verifyConsoleOtpAndSignIn(
+      payload.phone,
+      payload.code,
+    );
+  }
+
   @Public()
   @Post('website/google')
   @HttpCode(HttpStatus.OK)

@@ -117,7 +117,22 @@ export class IdentityRegistryService {
       },
     });
     if (existingLink) {
-      return { userId: existingLink.userId, linked: true, created: false };
+      // The artifact is already linked, but a later claim can carry the role
+      // the module only learns about downstream (e.g. a questionnaire's
+      // defaultRole). Grant it rather than silently dropping it.
+      if (request.roleCode) {
+        await this.grantRole(
+          existingLink.userId,
+          org,
+          request.roleCode,
+        );
+      }
+      return {
+        userId: existingLink.userId,
+        linked: true,
+        created: false,
+        roleCode: request.roleCode ?? undefined,
+      };
     }
 
     const user = await this.findUser(org, { phone, email, username });
@@ -219,6 +234,7 @@ export class IdentityRegistryService {
       name?: string;
       phone?: string | null;
       email?: string | null;
+      roleCode?: string | null;
     }>,
   ) {
     let linked = 0;
@@ -234,6 +250,7 @@ export class IdentityRegistryService {
           module: artifact.module,
           artifactType: artifact.artifactType,
           artifactId: artifact.artifactId,
+          roleCode: artifact.roleCode ?? null,
           createdBy: 'backfill',
         });
         linked += 1;
