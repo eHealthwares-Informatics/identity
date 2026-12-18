@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Length,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
 export class OnboardOrganisationDto {
   @ApiProperty({ description: 'Organisation code (also prefixes roles/users).', example: 'MYPHARM' })
@@ -36,6 +44,24 @@ export class OnboardOrganisationDto {
   @IsNotEmpty()
   @Transform(({ value }) => String(value).trim().toLowerCase())
   ownerEmail!: string;
+
+  @ApiProperty({
+    description: 'Owner phone number verified by OTP before onboarding proceeds.',
+    example: '+2348012345678',
+  })
+  @IsString()
+  @IsNotEmpty()
+  phone!: string;
+
+  @ApiProperty({
+    description: '6-digit OTP sent to the owner phone number.',
+    example: '123456',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @Length(6, 6, { message: 'otp must be 6 digits' })
+  @Matches(/^\d{6}$/, { message: 'otp must be 6 digits' })
+  otp!: string;
 
   @ApiPropertyOptional({
     description: 'Deprecated. Username for the organisation owner. Ignored when ownerEmail is provided.',

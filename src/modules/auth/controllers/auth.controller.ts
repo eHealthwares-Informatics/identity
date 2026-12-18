@@ -145,6 +145,16 @@ export class AuthController {
   }
 
   @Public()
+  @Post('onboarding/request-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send a phone OTP required before live organisation onboarding',
+  })
+  requestOnboardingOtp(@Body() payload: WebsiteRequestOtpDto) {
+    return this.websiteAuthService.requestOtp(payload.phone, payload.channel ?? 'sms');
+  }
+
+  @Public()
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Authenticate and issue access/refresh tokens' })

@@ -6,6 +6,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { OnboardOrganisationDto } from '../dto/onboard-organisation.dto';
 import { ProvisioningJobService } from '../../provision/services/provisioning-job.service';
+import { WebsiteAuthService } from './website-auth.service';
 
 // Public self-serve onboarding facade ("Onboard your Organisation" on the
 // login page). Creates a brand-new organisation by queueing identity's native
@@ -24,6 +25,7 @@ export class OnboardOrganisationService {
   constructor(
     private readonly provisioningJobs: ProvisioningJobService,
     private readonly config: ConfigService,
+    private readonly websiteAuthService: WebsiteAuthService,
   ) {}
 
   async execute(payload: OnboardOrganisationDto) {
@@ -31,6 +33,10 @@ export class OnboardOrganisationService {
     if (!enabled) {
       throw new ServiceUnavailableException('Organisation onboarding is not enabled');
     }
+
+    // Phone-ownership gate: provisioning never runs until the owner has
+    // proven control of the phone number with a live OTP.
+    await this.websiteAuthService.verifyOtpOnly(payload.phone, payload.otp);
 
     this.logger.log(
       `Queueing onboarding for ${payload.code.toUpperCase()} (owner ${payload.ownerEmail})`,
