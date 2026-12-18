@@ -364,6 +364,14 @@ export class WebsiteAuthService {
     return this.issueForUser(user, { channel: 'console', method: 'otp' });
   }
 
+  /**
+   * Verify and consume an OTP without issuing a session. Used by the
+   * organisation onboarding flow as a phone-ownership gate before provisioning.
+   */
+  async verifyOtpOnly(rawPhone: string, code: string): Promise<string> {
+    return this.consumeVerifiedOtp(rawPhone, code);
+  }
+
   /** Shared OTP verification: validates and consumes the newest live code. */
   private async consumeVerifiedOtp(
     rawPhone: string,

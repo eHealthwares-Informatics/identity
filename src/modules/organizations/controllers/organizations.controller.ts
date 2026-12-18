@@ -94,6 +94,28 @@ export class OrganizationsController {
     };
   }
 
+  @Public()
+  @Get('public')
+  @ApiOperation({
+    summary: 'Public list of active organizations on the platform',
+    description:
+      'Used by public sign-up flows (for example "Sign up as a clinician") to show the organizations available on the platform.',
+  })
+  async listPublic(): Promise<{
+    data: Array<{ id: string; code: string; name: string }>;
+    meta: { total: number };
+  }> {
+    const result = await this.listOrganizationsUseCase.execute(0, 200);
+    const data = result.items
+      .filter((organization) => organization.isActive)
+      .map((organization) => ({
+        id: organization.id,
+        code: organization.code,
+        name: organization.name,
+      }));
+    return { data, meta: { total: data.length } };
+  }
+
   @Get(':id')
   @Roles('admin', 'super_admin')
   @ApiOperation({ summary: 'Get organization by ID' })
