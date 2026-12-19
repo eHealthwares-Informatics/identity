@@ -35,12 +35,12 @@ const REFERENCE_SOURCES: ReferenceSource[] = [
   {
     name: 'frontend sidebar (ui#145 ACL tags)',
     path: 'frontend/src/layout/data/sidebar-data.ts',
-    namespaces: ['rxsoft', 'shop', 'identity', 'admin', 'lis', 'emr', 'conversation', 'communication'],
+    namespaces: ['rxsoft', 'shop', 'identity', 'admin', 'lis', 'emr', 'conversation', 'documentation', 'communication'],
   },
   {
     name: 'seed org template (role grants)',
     path: 'seed/src/provision/org-template.json',
-    namespaces: ['rxsoft', 'shop', 'identity', 'admin', 'lis', 'emr', 'conversation', 'communication'],
+    namespaces: ['rxsoft', 'shop', 'identity', 'admin', 'lis', 'emr', 'conversation', 'documentation', 'communication'],
   },
   {
     // Identity owns runtime provisioning in production; seed keeps a
@@ -49,7 +49,7 @@ const REFERENCE_SOURCES: ReferenceSource[] = [
     // (scripts/check-provision-drift.mjs enforces the copies stay identical.)
     name: 'identity provision template (role grants)',
     path: 'identity/src/modules/provision/org-template.json',
-    namespaces: ['rxsoft', 'shop', 'identity', 'admin', 'lis', 'emr', 'conversation', 'communication'],
+    namespaces: ['rxsoft', 'shop', 'identity', 'admin', 'lis', 'emr', 'conversation', 'documentation', 'communication'],
   },
 ];
 

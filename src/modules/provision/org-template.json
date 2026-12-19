@@ -18,6 +18,7 @@
         "lis",
         "emr",
         "conversation",
+        "documentation",
         "communication",
         "coding-concept"
       ]
@@ -127,6 +128,7 @@
         "lis.order.read",
         "lis.result.read",
         "conversation.read",
+        "documentation.read",
         "communication.read",
         "coding-concept.read"
       ]
