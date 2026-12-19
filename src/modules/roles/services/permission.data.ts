@@ -8,6 +8,7 @@ import { ModuleInfoDto } from '../dto/module-info.dto';
 export const AVAILABLE_MODULES: ModuleInfoDto[] = [
   { id: 'rxsoft', name: 'RxSoft', description: 'Pharmacy Admin', root: '/rxsoft/dashboard', permissionRoots: ['rxsoft'] },
   { id: 'conversation', name: 'Conversation', description: 'Workflow Chat', root: '/conversation/dashboard' },
+  { id: 'documentation', name: 'Documentation', description: 'Controlled Document Management', root: '/documentation/dashboard' },
   { id: 'communication', name: 'Switch', description: 'Messaging & Routing', root: '/communication/dashboard' },
   { id: 'coding-concept', name: 'Coding Concept', description: 'Terminology', root: '/coding-concept/dashboard' },
   { id: 'lis', name: 'LIS', description: 'Laboratory', root: '/lis/dashboard' },

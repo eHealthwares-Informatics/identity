@@ -174,6 +174,17 @@ export const MODULE_PERMISSIONS: ModulePermissionDefinition[] = [
     ],
   },
   {
+    module: 'documentation',
+    moduleDisplayName: 'Documentation',
+    permissions: [
+      { code: 'documentation', name: 'Documentation (all)', description: 'Full access to the Documentation module', resource: 'documentation', action: 'manage' },
+      { code: 'documentation.read', name: 'Read Controlled Documents', description: 'View controlled documents, review queue and audit trail', resource: 'document', action: 'read' },
+      { code: 'documentation.create', name: 'Create Controlled Documents', description: 'Create draft controlled documents and edit content', resource: 'document', action: 'create' },
+      { code: 'documentation.review', name: 'Review and Sign Documents', description: 'Apply electronic signatures and complete review tasks', resource: 'document', action: 'review' },
+      { code: 'documentation.manage', name: 'Manage Documentation', description: 'Manage workflow routes, permissions and controlled outputs', resource: 'document', action: 'manage' },
+    ],
+  },
+  {
     module: 'communication',
     moduleDisplayName: 'Switch',
     permissions: [
