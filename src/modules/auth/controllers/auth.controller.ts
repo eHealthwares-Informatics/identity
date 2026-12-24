@@ -30,6 +30,10 @@ import { LogoutAllDto } from '../dto/logout-all.dto';
 import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { SessionListQueryDto, SessionResponseDto } from '../dto/session.dto';
 import { RegisterDto } from '../dto/register.dto';
+import {
+  SignupRequestOtpDto,
+  SignupVerifyOtpDto,
+} from '../dto/signup-verification.dto';
 import { LoginUseCase } from '../services/login.use-case';
 import { LogoutAllUseCase } from '../services/logout-all.use-case';
 import { LogoutUseCase } from '../services/logout.use-case';
@@ -131,6 +135,25 @@ export class AuthController {
       );
       throw error;
     }
+  }
+
+  @Public()
+  @Post('signup/request-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Send a clinician sign-up verification code via email, SMS, WhatsApp or Telegram',
+  })
+  requestSignupOtp(@Body() payload: SignupRequestOtpDto) {
+    return this.registerUseCase.requestSignupOtp(payload);
+  }
+
+  @Public()
+  @Post('signup/verify-otp')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Verify a clinician sign-up verification code' })
+  verifySignupOtp(@Body() payload: SignupVerifyOtpDto) {
+    return this.registerUseCase.verifySignupOtp(payload);
   }
 
   @Public()

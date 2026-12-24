@@ -14,6 +14,8 @@ import { WebsiteAuthService } from './services/website-auth.service';
 import { WebsiteAccountService } from './services/website-account.service';
 import { OAuthCodeExchangeService } from './services/oauth-code-exchange.service';
 import { ConversationClient } from './services/conversation-client.service';
+import { SignupVerificationService } from './services/signup-verification.service';
+import { SignupVerificationOrmEntity } from './entities/signup-verification.orm-entity';
 import { JwtTokenIssuerService } from './services/jwt-token-issuer.service';
 import { Sha256PasswordHasherService } from './services/sha256-password-hasher.service';
 import { ScryptPasswordHasherService } from './services/scrypt-password-hasher.service';
@@ -55,6 +57,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
     TypeOrmModule.forFeature([
       RefreshTokenOrmEntity,
       PhoneOtpOrmEntity,
+      SignupVerificationOrmEntity,
       AuthActionTokenOrmEntity,
       UserLoginEventOrmEntity,
       UserSessionOrmEntity,
@@ -76,6 +79,7 @@ import { RolesGuard } from '../../common/guards/roles.guard';
     WebsiteAccountService,
     OAuthCodeExchangeService,
     ConversationClient,
+    SignupVerificationService,
     LogoutUseCase,
     LogoutAllUseCase,
     JwtAuthGuard,

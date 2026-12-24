@@ -40,6 +40,13 @@ export class IdentityMapper {
         oauthProvider: orm.oauthProvider ?? null,
         oauthProviderId: orm.oauthProviderId ?? null,
         emailVerifiedAt: orm.emailVerifiedAt ?? null,
+        emailVerificationCode: orm.emailVerificationCode ?? null,
+        smsVerificationCode: orm.smsVerificationCode ?? null,
+        smsVerifiedAt: orm.smsVerifiedAt ?? null,
+        whatsappVerificationCode: orm.whatsappVerificationCode ?? null,
+        whatsappVerifiedAt: orm.whatsappVerifiedAt ?? null,
+        telegramVerificationCode: orm.telegramVerificationCode ?? null,
+        telegramVerifiedAt: orm.telegramVerifiedAt ?? null,
       },
     );
   }
@@ -70,6 +77,13 @@ export class IdentityMapper {
     assign('oauthProvider', profile.oauthProvider);
     assign('oauthProviderId', profile.oauthProviderId);
     assign('emailVerifiedAt', profile.emailVerifiedAt);
+    assign('emailVerificationCode', profile.emailVerificationCode);
+    assign('smsVerificationCode', profile.smsVerificationCode);
+    assign('smsVerifiedAt', profile.smsVerifiedAt);
+    assign('whatsappVerificationCode', profile.whatsappVerificationCode);
+    assign('whatsappVerifiedAt', profile.whatsappVerifiedAt);
+    assign('telegramVerificationCode', profile.telegramVerificationCode);
+    assign('telegramVerifiedAt', profile.telegramVerifiedAt);
     return columns;
   }
 }

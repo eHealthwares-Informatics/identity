@@ -39,6 +39,27 @@ export class UserOrmEntity {
   @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
   emailVerifiedAt?: Date | null;
 
+  @Column({ name: 'email_verification_code', type: 'text', nullable: true })
+  emailVerificationCode?: string | null;
+
+  @Column({ name: 'sms_verification_code', type: 'text', nullable: true })
+  smsVerificationCode?: string | null;
+
+  @Column({ name: 'sms_verified_at', type: 'timestamptz', nullable: true })
+  smsVerifiedAt?: Date | null;
+
+  @Column({ name: 'whatsapp_verification_code', type: 'text', nullable: true })
+  whatsappVerificationCode?: string | null;
+
+  @Column({ name: 'whatsapp_verified_at', type: 'timestamptz', nullable: true })
+  whatsappVerifiedAt?: Date | null;
+
+  @Column({ name: 'telegram_verification_code', type: 'text', nullable: true })
+  telegramVerificationCode?: string | null;
+
+  @Column({ name: 'telegram_verified_at', type: 'timestamptz', nullable: true })
+  telegramVerifiedAt?: Date | null;
+
   @Column({ name: 'login_timeout_minutes', type: 'integer', nullable: true })
   loginTimeoutMinutes!: number | null;
 
