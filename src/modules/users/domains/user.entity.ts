@@ -26,6 +26,14 @@ export type UserProfile = {
   /** Provider's stable subject id (Google `sub`, Facebook `id`). */
   oauthProviderId?: string | null;
   emailVerifiedAt?: Date | null;
+  /** Verification codes entered during clinician sign-up. */
+  emailVerificationCode?: string | null;
+  smsVerificationCode?: string | null;
+  smsVerifiedAt?: Date | null;
+  whatsappVerificationCode?: string | null;
+  whatsappVerifiedAt?: Date | null;
+  telegramVerificationCode?: string | null;
+  telegramVerifiedAt?: Date | null;
 };
 
 export class User {

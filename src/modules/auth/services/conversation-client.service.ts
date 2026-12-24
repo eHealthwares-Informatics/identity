@@ -41,6 +41,107 @@ export class ConversationClient {
     await this.post({ code, email, title, message });
   }
 
+  /**
+   * Dispatch a notification event through the conversation notification-dispatch
+   * API (templates + dispatch rules). Service-to-service auth uses the shared
+   * INTERNAL_API_KEY header.
+   */
+  async sendNotification(input: {
+    eventKey: string;
+    recipients?: { email?: string; phone?: string };
+    context?: Record<string, unknown>;
+    organisationCode?: string;
+    organizationId?: string | null;
+  }): Promise<void> {
+    const url = `${this.baseUrl()}/notification-dispatch/send`;
+    const apiKey = this.configService.get<string>('INTERNAL_API_KEY') ?? '';
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(apiKey ? { 'x-api-key': apiKey } : {}),
+        },
+        body: JSON.stringify({
+          eventKey: input.eventKey,
+          ...(input.recipients ? { recipients: input.recipients } : {}),
+          context: input.context ?? {},
+          ...(input.organisationCode
+            ? { organisationCode: input.organisationCode }
+            : {}),
+          ...(input.organizationId !== undefined
+            ? { organizationId: input.organizationId }
+            : {}),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          data?.message || `conversation responded ${res.status}`,
+        );
+      }
+      if (
+        data &&
+        typeof data.sent === 'number' &&
+        data.sent === 0 &&
+        typeof data.failed === 'number' &&
+        data.failed === 0
+      ) {
+        throw new Error(
+          `notification ${input.eventKey} was not delivered (skipped)`,
+        );
+      }
+      if (data && typeof data.failed === 'number' && data.failed > 0 && data.sent === 0) {
+        throw new Error(`notification ${input.eventKey} failed to send`);
+      }
+    } catch (error: any) {
+      this.logger.error(
+        `Failed to dispatch notification ${input.eventKey}: ${error.message}`,
+      );
+      throw new BadRequestException(
+        error.message || 'Could not send notification',
+      );
+    }
+  }
+
+  /**
+   * Create (or reuse) a conversation participant for an identity user.
+   * Best-effort: chat provisioning must never fail registration.
+   */
+  async createParticipant(input: {
+    userId: string;
+    externalId?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+    phone?: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<void> {
+    const url = `${this.baseUrl()}/participants`;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          ...input,
+          externalId: input.externalId ?? input.userId,
+        }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        this.logger.warn(
+          `Could not create conversation participant for user ${input.userId}: ${
+            data?.message || `conversation responded ${res.status}`
+          }`,
+        );
+      }
+    } catch (error: any) {
+      this.logger.warn(
+        `Could not create conversation participant for user ${input.userId}: ${error.message}`,
+      );
+    }
+  }
+
   private async post(
     recipient: { code: string; phone?: string; email?: string; title: string; message: string },
     options?: { templateName?: string; components?: unknown[] },
