@@ -22,7 +22,13 @@ const DEFAULT_ORG_ID = 'df3b4afd-9955-4617-9a82-264cc73dd8b2';
 const SIGNUP_OTP_TTL_MINUTES = 10;
 const MAX_REQUESTS_PER_HOUR = 10;
 const MAX_VERIFY_ATTEMPTS = 5;
-const SIGNUP_OTP_EVENT_KEY = 'clinician_signup_verification';
+const SIGNUP_OTP_TEMPLATE_CODE = 'clinician_signup_verification';
+const SIGNUP_OTP_CHANNEL_CODES: Record<SignupVerificationChannel, string> = {
+  email: 'ZOHO_EHEALTHWARES_SMTP',
+  sms: 'HEALTHSTACK_NBSMS',
+  whatsapp: 'WHATSAPP_HEALTHSTACK',
+  telegram: 'TELEGRAM_EHEALTHWARES',
+};
 
 export type SignupVerificationTarget = {
   channel: SignupVerificationChannel;
@@ -47,6 +53,14 @@ export class SignupVerificationService {
     return this.configService.get<string>(
       'SHOPPER_DEFAULT_ORGANIZATION_ID',
       DEFAULT_ORG_ID,
+    );
+  }
+
+  private channelCodeFor(channel: SignupVerificationChannel): string {
+    const overrideKey = `SIGNUP_OTP_${channel.toUpperCase()}_CHANNEL_CODE`;
+    return this.configService.get<string>(
+      overrideKey,
+      SIGNUP_OTP_CHANNEL_CODES[channel],
     );
   }
 
@@ -113,7 +127,8 @@ export class SignupVerificationService {
 
     try {
       await this.conversationClient.sendNotification({
-        eventKey: SIGNUP_OTP_EVENT_KEY,
+        templateCode: SIGNUP_OTP_TEMPLATE_CODE,
+        channelCode: this.channelCodeFor(dto.channel),
         recipients:
           dto.channel === 'email' ? { email: target } : { phone: target },
         context: {

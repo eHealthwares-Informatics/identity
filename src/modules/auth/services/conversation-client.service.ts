@@ -42,12 +42,15 @@ export class ConversationClient {
   }
 
   /**
-   * Dispatch a notification event through the conversation notification-dispatch
-   * API (templates + dispatch rules). Service-to-service auth uses the shared
-   * INTERNAL_API_KEY header.
+   * Dispatch a notification through the conversation notification-dispatch API.
+   * Either address the event (`eventKey`, resolved via dispatch rules) or send
+   * directly with `templateCode` + `channelCode`. Service-to-service auth uses
+   * the shared INTERNAL_API_KEY header.
    */
   async sendNotification(input: {
-    eventKey: string;
+    eventKey?: string;
+    templateCode?: string;
+    channelCode?: string;
     recipients?: { email?: string; phone?: string };
     context?: Record<string, unknown>;
     organisationCode?: string;
@@ -55,6 +58,8 @@ export class ConversationClient {
   }): Promise<void> {
     const url = `${this.baseUrl()}/notification-dispatch/send`;
     const apiKey = this.configService.get<string>('INTERNAL_API_KEY') ?? '';
+    const label =
+      input.templateCode ?? input.eventKey ?? input.channelCode ?? 'notification';
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -63,7 +68,9 @@ export class ConversationClient {
           ...(apiKey ? { 'x-api-key': apiKey } : {}),
         },
         body: JSON.stringify({
-          eventKey: input.eventKey,
+          ...(input.eventKey ? { eventKey: input.eventKey } : {}),
+          ...(input.templateCode ? { templateCode: input.templateCode } : {}),
+          ...(input.channelCode ? { channelCode: input.channelCode } : {}),
           ...(input.recipients ? { recipients: input.recipients } : {}),
           context: input.context ?? {},
           ...(input.organisationCode
@@ -87,16 +94,14 @@ export class ConversationClient {
         typeof data.failed === 'number' &&
         data.failed === 0
       ) {
-        throw new Error(
-          `notification ${input.eventKey} was not delivered (skipped)`,
-        );
+        throw new Error(`notification ${label} was not delivered (skipped)`);
       }
       if (data && typeof data.failed === 'number' && data.failed > 0 && data.sent === 0) {
-        throw new Error(`notification ${input.eventKey} failed to send`);
+        throw new Error(`notification ${label} failed to send`);
       }
     } catch (error: any) {
       this.logger.error(
-        `Failed to dispatch notification ${input.eventKey}: ${error.message}`,
+        `Failed to dispatch notification ${label}: ${error.message}`,
       );
       throw new BadRequestException(
         error.message || 'Could not send notification',
