@@ -27,7 +27,7 @@ const SIGNUP_OTP_CHANNEL_CODES: Record<SignupVerificationChannel, string> = {
   email: 'ZOHO_EHEALTHWARES_SMTP',
   sms: 'HEALTHSTACK_NBSMS',
   whatsapp: 'WHATSAPP_EHEALTHWARES',
-  telegram: 'TELEGRAM_EHEALTHWARES',
+  telegram: 'EHEALTHWARES_TELEGRAM_MYAIHA',
 };
 
 export type SignupVerificationTarget = {
