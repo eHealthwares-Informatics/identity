@@ -64,7 +64,7 @@ describe('SignupVerificationService OTP dispatch', () => {
 
   it.each([
     ['sms', 'HEALTHSTACK_NBSMS'],
-    ['whatsapp', 'WHATSAPP_HEALTHSTACK'],
+    ['whatsapp', 'WHATSAPP_EHEALTHWARES'],
     ['telegram', 'TELEGRAM_EHEALTHWARES'],
   ] as const)(
     'maps %s sign-up OTPs to channelCode %s',
