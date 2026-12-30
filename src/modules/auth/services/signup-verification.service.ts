@@ -141,11 +141,18 @@ export class SignupVerificationService {
         },
       });
     } catch (error) {
+      const reason = (error as Error)?.message ?? String(error);
       this.logger.warn(
-        `Could not dispatch sign-up verification code via ${dto.channel}: ${
-          (error as Error)?.message ?? String(error)
-        }`,
+        `Could not dispatch sign-up verification code via ${dto.channel}: ${reason}`,
       );
+      if (
+        dto.channel === 'telegram' &&
+        /Telegram chat id missing/i.test(reason)
+      ) {
+        throw new BadRequestException(
+          'No Telegram chat is linked to this phone number. Open @myaiha_bot, send /phone and share this number, or change the phone number in your form to the one you shared on Telegram.',
+        );
+      }
       throw new BadRequestException(
         'Could not send verification code. Please try again.',
       );

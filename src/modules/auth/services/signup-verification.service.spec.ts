@@ -113,4 +113,21 @@ describe('SignupVerificationService OTP dispatch', () => {
       ),
     );
   });
+
+  it('explains a Telegram phone with no linked chat', async () => {
+    const { service, conversationClient } = buildHarness();
+    conversationClient.sendNotification.mockRejectedValueOnce(
+      new Error(
+        'notification clinician_signup_verification failed to send: Telegram chat id missing on receiver participant (externalId)',
+      ),
+    );
+
+    await expect(
+      service.requestOtp({ channel: 'telegram', phone: '08022224166' }),
+    ).rejects.toThrow(
+      new BadRequestException(
+        'No Telegram chat is linked to this phone number. Open @myaiha_bot, send /phone and share this number, or change the phone number in your form to the one you shared on Telegram.',
+      ),
+    );
+  });
 });

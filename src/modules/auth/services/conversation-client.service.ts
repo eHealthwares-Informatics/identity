@@ -97,7 +97,11 @@ export class ConversationClient {
         throw new Error(`notification ${label} was not delivered (skipped)`);
       }
       if (data && typeof data.failed === 'number' && data.failed > 0 && data.sent === 0) {
-        throw new Error(`notification ${label} failed to send`);
+        const detail =
+          typeof data.error === 'string' && data.error.trim()
+            ? `: ${data.error.trim()}`
+            : '';
+        throw new Error(`notification ${label} failed to send${detail}`);
       }
     } catch (error: any) {
       this.logger.error(
