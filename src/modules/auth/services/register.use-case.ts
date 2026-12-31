@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { RegisterDto } from '../dto/register.dto';
 import {
@@ -80,12 +80,26 @@ export class RegisterUseCase {
   }
 
   async execute(payload: RegisterDto): Promise<any> {
-    const existing = await this.userRepository.findByUsername(payload.username);
-    if (existing) {
+    const username = payload.username.trim();
+    const email = payload.email?.trim().toLowerCase();
+    const defaultOrgId = 'df3b4afd-9955-4617-9a82-264cc73dd8b2';
+
+    const existingUsername = await this.userRepository.findByUsername(username);
+    if (existingUsername) {
       throw new BadRequestException('Username already exists');
     }
 
-    const defaultOrgId = 'df3b4afd-9955-4617-9a82-264cc73dd8b2';
+    const existingEmail = email
+      ? await this.userRepository.findByEmail(email, defaultOrgId)
+      : null;
+    const shadowToClaim =
+      existingEmail && !existingEmail.isActive && !existingEmail.passwordHash
+        ? existingEmail
+        : null;
+    if (existingEmail && !shadowToClaim) {
+      throw new ConflictException('Email already registered. Please sign in instead.');
+    }
+
     const roleCodes = ['website_user'];
     const roles = await this.roleRepository.listByCodes(roleCodes, defaultOrgId);
     if (roles.length !== roleCodes.length) {
@@ -95,26 +109,53 @@ export class RegisterUseCase {
     const passwordHash = await this.passwordHasher.hash(payload.password);
     const verification = await this.verifySuppliedCodes(payload);
     const profile: UserProfile = {
-      firstName: payload.firstName?.trim() || null,
-      lastName: payload.lastName?.trim() || null,
+      ...(shadowToClaim?.profile ?? {}),
+      firstName: payload.firstName?.trim() || shadowToClaim?.profile.firstName || null,
+      lastName: payload.lastName?.trim() || shadowToClaim?.profile.lastName || null,
       ...verification,
     };
-    const user = new User(
-      randomUUID(),
-      defaultOrgId,
-      null,
-      payload.username,
-      passwordHash,
-      true,
-      roleCodes,
-      roles,
-      payload.phone,
-      payload.email,
-      undefined,
-      profile,
-    );
 
-    const created = await this.userRepository.create(user);
+    const user = shadowToClaim
+      ? new User(
+          shadowToClaim.id,
+          shadowToClaim.organizationId ?? defaultOrgId,
+          shadowToClaim.locationId,
+          username,
+          passwordHash,
+          true,
+          roleCodes,
+          roles,
+          payload.phone?.trim() || shadowToClaim.phone,
+          email ?? shadowToClaim.email,
+          shadowToClaim.loginTimeoutMinutes ?? null,
+          profile,
+        )
+      : new User(
+          randomUUID(),
+          defaultOrgId,
+          null,
+          username,
+          passwordHash,
+          true,
+          roleCodes,
+          roles,
+          payload.phone?.trim(),
+          email,
+          undefined,
+          profile,
+        );
+
+    let created: User;
+    try {
+      created = shadowToClaim
+        ? await this.userRepository.update(user)
+        : await this.userRepository.create(user);
+    } catch (error) {
+      if ((error as { driverError?: { code?: string } })?.driverError?.code === '23505') {
+        throw new ConflictException('Email or username already registered');
+      }
+      throw error;
+    }
 
     // Provision the conversation participant for the new clinician. Best-effort:
     // chat identity provisioning must not fail account creation.
@@ -128,6 +169,6 @@ export class RegisterUseCase {
       metadata: { role: 'doctor' },
     });
 
-    return this.loginUseCase.execute({ username: payload.username, password: payload.password });
+    return this.loginUseCase.execute({ username, password: payload.password });
   }
 }
