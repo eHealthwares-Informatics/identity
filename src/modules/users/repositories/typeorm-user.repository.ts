@@ -43,7 +43,13 @@ export class TypeormUserRepository implements UserRepository {
     if (org) {
       where.organizationId = org;
     }
-    const item = await this.userRepository.findOne({ where, relations: { roles: true } });
+    // Phones are not unique (legacy shadow rows can share a number): prefer the
+    // active account over inactive placeholders.
+    const item = await this.userRepository.findOne({
+      where,
+      relations: { roles: true },
+      order: { isActive: 'DESC', createdAt: 'DESC' },
+    });
     return item ? IdentityMapper.toDomainUser(item) : null;
   }
 
