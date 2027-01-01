@@ -167,6 +167,37 @@ describe('RegisterUseCase', () => {
     expect(saved.profile).toMatchObject({ firstName: 'John', lastName: 'Doe' });
   });
 
+  it('persists a supplied display picture pictureUrl and keeps it on later upserts', async () => {
+    const { useCase, userRepository } = makeUseCase();
+
+    await useCase.execute({
+      ...payload,
+      pictureUrl: 'https://cdn.example.com/avatar.png',
+    } as never);
+
+    const created = userRepository.create.mock.calls[0][0] as User;
+    expect(created.profile.pictureUrl).toBe('https://cdn.example.com/avatar.png');
+  });
+
+  it('clears the display picture when pictureUrl is sent as an empty string', async () => {
+    const active = shadowUser({
+      username: 'john.doe',
+      passwordHash: 'existing-hash',
+      isActive: true,
+      email: 'john@example.com',
+    });
+    active.profile = { ...active.profile, pictureUrl: 'https://cdn.example.com/old.png' };
+    const { useCase, userRepository } = makeUseCase({
+      byEmail: active,
+      passwordMatches: true,
+    });
+
+    await useCase.execute({ ...payload, pictureUrl: '   ' } as never);
+
+    const saved = userRepository.update.mock.calls[0][0] as User;
+    expect(saved.profile.pictureUrl).toBeNull();
+  });
+
   it('creates a new user when neither email nor phone exists', async () => {
     const { useCase, userRepository, conversationClient } = makeUseCase();
 

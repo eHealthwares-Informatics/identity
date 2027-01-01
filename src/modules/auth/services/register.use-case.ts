@@ -109,6 +109,7 @@ export class RegisterUseCase {
       lastName: user.profile.lastName ?? null,
       email: user.email ?? null,
       phone: user.phone ?? null,
+      pictureUrl: user.profile.pictureUrl ?? null,
       isShadow: !user.isActive && !user.passwordHash,
     };
   }
@@ -266,10 +267,15 @@ export class RegisterUseCase {
       ? activeExisting.passwordHash
       : await this.passwordHasher.hash(payload.password);
     const verification = await this.verifySuppliedCodes(payload);
+    const pictureUrl =
+      payload.pictureUrl !== undefined
+        ? payload.pictureUrl.trim() || null
+        : (baseExisting?.profile.pictureUrl ?? null);
     const profile: UserProfile = {
       ...(baseExisting?.profile ?? {}),
       firstName: payload.firstName?.trim() || baseExisting?.profile.firstName || null,
       lastName: payload.lastName?.trim() || baseExisting?.profile.lastName || null,
+      pictureUrl,
       ...verification,
     };
 
