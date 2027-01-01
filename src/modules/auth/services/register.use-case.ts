@@ -112,6 +112,16 @@ export class RegisterUseCase {
     }
 
     if (existingEmail && existingPhone && existingEmail.id !== existingPhone.id) {
+      if (existingEmail.isActive || existingEmail.passwordHash) {
+        throw new ConflictException(
+          'Email already registered. Please sign in instead.',
+        );
+      }
+      if (existingPhone.isActive || existingPhone.passwordHash) {
+        throw new ConflictException(
+          'Phone number already registered. Please sign in instead.',
+        );
+      }
       throw new ConflictException(
         'Email and phone number belong to different accounts. Please sign in instead.',
       );
