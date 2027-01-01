@@ -103,6 +103,7 @@ export class RegisterUseCase {
   private summarizeUser(user: User | null) {
     if (!user) return null;
     return {
+      id: user.id,
       username: user.username,
       firstName: user.profile.firstName ?? null,
       lastName: user.profile.lastName ?? null,
