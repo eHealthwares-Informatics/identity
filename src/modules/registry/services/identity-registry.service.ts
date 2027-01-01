@@ -441,10 +441,24 @@ export class IdentityRegistryService {
       username?: string | null;
     },
   ): Promise<string> {
-    const [first, ...rest] = (person.name ?? 'Unknown').trim().split(/\s+/);
-    const username =
-      person.username ??
-      (person.phone ? `person_${person.phone.replace(/\D/g, '')}` : `person_${Date.now()}`);
+    const [first, ...rest] = (person.name ?? 'Unknown').trim().split(/\s+/).filter(Boolean);
+    const firstName = first || 'Unknown';
+    const lastName = rest.join(' ');
+    const clean = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const firstPart = clean(firstName);
+    const lastPart = clean(lastName);
+    const derivedUsername =
+      firstPart && lastPart
+        ? `${firstPart}.${lastPart}`
+        : firstPart && firstPart !== 'unknown'
+          ? firstPart
+          : null;
+    const fallbackUsername = person.phone
+      ? `person_${person.phone.replace(/\D/g, '')}`
+      : `person_${Date.now()}`;
+    const baseUsername =
+      normalizeUsername(person.username) ?? derivedUsername ?? fallbackUsername;
+    const username = await this.uniqueShadowUsername(organizationId, baseUsername);
 
     const rows = await this.dataSource.query(
       `insert into users
@@ -457,11 +471,32 @@ export class IdentityRegistryService {
         username,
         person.phone,
         person.email,
-        first,
-        rest.join(' ') || null,
+        firstName,
+        lastName || null,
       ],
     );
     this.logger.log(`[registry] shadow person created for ${username}`);
     return rows[0].id;
+  }
+
+  /** Append a numeric suffix when the derived shadow username is already taken. */
+  private async uniqueShadowUsername(
+    organizationId: string | null,
+    base: string,
+  ): Promise<string> {
+    let candidate = base;
+    let suffix = 1;
+    for (;;) {
+      const rows = await this.dataSource.query(
+        `select 1 from users
+          where organization_id is not distinct from $1::uuid
+            and username = $2
+          limit 1`,
+        [organizationId, candidate],
+      );
+      if (!rows?.length) return candidate;
+      candidate = `${base}${suffix}`;
+      suffix += 1;
+    }
   }
 }

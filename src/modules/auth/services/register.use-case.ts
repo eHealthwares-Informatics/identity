@@ -14,6 +14,7 @@ import { PASSWORD_HASHER, ROLE_REPOSITORY, USER_REPOSITORY } from './identity.di
 import { LoginUseCase } from './login.use-case';
 import { SignupVerificationService } from './signup-verification.service';
 import { ConversationClient } from './conversation-client.service';
+import { normalizePhone } from '../../registry/services/contact-normalizer';
 
 @Injectable()
 export class RegisterUseCase {
@@ -79,25 +80,57 @@ export class RegisterUseCase {
     return profile;
   }
 
+  /** Strings to try when looking up an existing user by phone. */
+  private phoneLookupValues(rawPhone?: string | null): string[] {
+    const value = String(rawPhone ?? '').trim();
+    if (!value) return [];
+    const digits = value.replace(/\D/g, '');
+    const normalized = normalizePhone(value);
+    const local = digits.startsWith('234')
+      ? `0${digits.slice(3)}`
+      : digits.startsWith('0')
+        ? digits
+        : undefined;
+    return Array.from(
+      new Set([value, digits, normalized, local].filter((candidate): candidate is string => !!candidate)),
+    );
+  }
+
   async execute(payload: RegisterDto): Promise<any> {
     const username = payload.username.trim();
     const email = payload.email?.trim().toLowerCase();
     const defaultOrgId = 'df3b4afd-9955-4617-9a82-264cc73dd8b2';
 
-    const existingUsername = await this.userRepository.findByUsername(username);
-    if (existingUsername) {
-      throw new BadRequestException('Username already exists');
-    }
-
     const existingEmail = email
       ? await this.userRepository.findByEmail(email, defaultOrgId)
       : null;
-    const shadowToClaim =
-      existingEmail && !existingEmail.isActive && !existingEmail.passwordHash
-        ? existingEmail
-        : null;
-    if (existingEmail && !shadowToClaim) {
-      throw new ConflictException('Email already registered. Please sign in instead.');
+
+    let existingPhone: User | null = null;
+    for (const phone of this.phoneLookupValues(payload.phone)) {
+      existingPhone = await this.userRepository.findByPhone(phone, defaultOrgId);
+      if (existingPhone) break;
+    }
+
+    if (existingEmail && existingPhone && existingEmail.id !== existingPhone.id) {
+      throw new ConflictException(
+        'Email and phone number belong to different accounts. Please sign in instead.',
+      );
+    }
+
+    const existingMatch = existingEmail ?? existingPhone;
+    const isShadow = (user: User) => !user.isActive && !user.passwordHash;
+    const shadowToClaim = existingMatch && isShadow(existingMatch) ? existingMatch : null;
+    if (existingMatch && !shadowToClaim) {
+      throw new ConflictException(
+        existingEmail
+          ? 'Email already registered. Please sign in instead.'
+          : 'Phone number already registered. Please sign in instead.',
+      );
+    }
+
+    const existingUsername = await this.userRepository.findByUsername(username, defaultOrgId);
+    if (existingUsername && existingUsername.id !== shadowToClaim?.id) {
+      throw new BadRequestException('Username already exists');
     }
 
     const roleCodes = ['website_user'];
