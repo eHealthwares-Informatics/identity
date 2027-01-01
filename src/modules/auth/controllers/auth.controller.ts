@@ -31,6 +31,7 @@ import { RefreshTokenDto } from '../dto/refresh-token.dto';
 import { SessionListQueryDto, SessionResponseDto } from '../dto/session.dto';
 import { RegisterDto } from '../dto/register.dto';
 import {
+  CheckSignupIdentityDto,
   SignupRequestOtpDto,
   SignupVerifyOtpDto,
 } from '../dto/signup-verification.dto';
@@ -154,6 +155,17 @@ export class AuthController {
   @ApiOperation({ summary: 'Verify a clinician sign-up verification code' })
   verifySignupOtp(@Body() payload: SignupVerifyOtpDto) {
     return this.registerUseCase.verifySignupOtp(payload);
+  }
+
+  @Public()
+  @Post('signup/check-identity')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Check sign-up email, phone and username availability and account consistency',
+  })
+  checkSignupIdentity(@Body() payload: CheckSignupIdentityDto) {
+    return this.registerUseCase.checkIdentity(payload);
   }
 
   @Public()

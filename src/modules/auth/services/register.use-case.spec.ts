@@ -9,6 +9,7 @@ function makeUseCase(options: {
   byEmail?: User | null;
   byPhone?: User | null;
   byUsername?: User | null;
+  passwordMatches?: boolean;
 } = {}) {
   const userRepository = {
     findByEmail: jest.fn().mockResolvedValue(options.byEmail ?? null),
@@ -22,7 +23,7 @@ function makeUseCase(options: {
   };
   const passwordHasher = {
     hash: jest.fn().mockResolvedValue('hashed-password'),
-    verify: jest.fn().mockResolvedValue(true),
+    verify: jest.fn().mockResolvedValue(options.passwordMatches ?? false),
     needsRehash: jest.fn().mockReturnValue(false),
   };
   const loginUseCase = {
@@ -143,6 +144,29 @@ describe('RegisterUseCase', () => {
     );
   });
 
+  it('upserts an existing active account when the password matches', async () => {
+    const active = shadowUser({
+      username: 'old.username',
+      passwordHash: 'existing-hash',
+      isActive: true,
+      phone: '+2348099999999',
+      email: 'john@example.com',
+    });
+    const { useCase, userRepository } = makeUseCase({
+      byEmail: active,
+      passwordMatches: true,
+    });
+
+    await useCase.execute(payload as never);
+
+    expect(userRepository.create).not.toHaveBeenCalled();
+    const saved = userRepository.update.mock.calls[0][0] as User;
+    expect(saved.id).toBe('shadow-1');
+    expect(saved.username).toBe('john.doe');
+    expect(saved.phone).toBe('08030000000');
+    expect(saved.profile).toMatchObject({ firstName: 'John', lastName: 'Doe' });
+  });
+
   it('creates a new user when neither email nor phone exists', async () => {
     const { useCase, userRepository, conversationClient } = makeUseCase();
 
@@ -160,5 +184,60 @@ describe('RegisterUseCase', () => {
         email: 'john@example.com',
       }),
     );
+  });
+
+  describe('checkIdentity', () => {
+    it('reports per-field matches and allows an existing shadow account', async () => {
+      const shadow = shadowUser({ phone: '+2348030000000' });
+      const { useCase } = makeUseCase({ byPhone: shadow });
+
+      const result = await useCase.checkIdentity({
+        email: 'john@example.com',
+        phone: '08030000000',
+        username: 'john.doe',
+      });
+
+      expect(result.canProceed).toBe(true);
+      expect(result.conflict).toBe(false);
+      expect(result.account).toMatchObject({
+        phone: '+2348030000000',
+        isShadow: true,
+      });
+      expect(result.fields.phone).toMatchObject({ exists: true });
+      expect(result.fields.email.exists).toBe(false);
+      expect(result.fields.username.exists).toBe(false);
+    });
+
+    it('flags a conflict when email and phone belong to different accounts', async () => {
+      const byEmail = shadowUser({ email: 'john@example.com' });
+      const byPhone = new User(
+        'other-1',
+        DEFAULT_ORG,
+        null,
+        'jane.doe',
+        '',
+        false,
+        [],
+        [],
+        '+2348030000000',
+        'jane@example.com',
+        null,
+        { firstName: 'Jane', lastName: 'Doe' },
+      );
+      const { useCase } = makeUseCase({ byEmail, byPhone });
+
+      const result = await useCase.checkIdentity({
+        email: 'john@example.com',
+        phone: '08030000000',
+        username: 'john.doe',
+      });
+
+      expect(result.canProceed).toBe(false);
+      expect(result.conflict).toBe(true);
+      expect(result.fields.email.exists).toBe(true);
+      expect(result.fields.phone.exists).toBe(true);
+      expect(result.fields.email.account?.email).toBe('john@example.com');
+      expect(result.fields.phone.account?.email).toBe('jane@example.com');
+    });
   });
 });

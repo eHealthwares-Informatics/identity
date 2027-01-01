@@ -46,3 +46,21 @@ export class SignupVerifyOtpDto extends SignupRequestOtpDto {
   @Length(4, 8)
   code!: string;
 }
+
+/** Presence / consistency check for the sign-up Identity tab. */
+export class CheckSignupIdentityDto {
+  @ApiPropertyOptional({ example: 'clinician@example.com' })
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @ApiPropertyOptional({ example: '08031234567' })
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiPropertyOptional({ example: 'amaka.okafor' })
+  @IsOptional()
+  @IsString()
+  username?: string;
+}
