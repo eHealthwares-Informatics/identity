@@ -9,7 +9,7 @@ import { Reflector } from '@nestjs/core';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { permissionMatches } from '../utils/permission-matcher';
 
-type UserWithPermissions = { permissions?: string[]; sub?: string; username?: string };
+type UserWithPermissions = { permissions?: string[]; roles?: string[]; sub?: string; username?: string };
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
@@ -33,6 +33,9 @@ export class PermissionsGuard implements CanActivate {
     }
 
     const request = context.switchToHttp().getRequest<{ user?: UserWithPermissions }>();
+    if (request.user?.roles?.includes('super_admin')) {
+      return true;
+    }
     const userPerms = request.user?.permissions ?? [];
 
     const isAllowed = requiredPermissions.some((required) =>
