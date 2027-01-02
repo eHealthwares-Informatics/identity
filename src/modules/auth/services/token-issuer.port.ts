@@ -23,6 +23,7 @@ export interface TokenPayload {
   displayName?: string | null;
   dateOfBirth?: string | null;
   gender?: string | null;
+  pictureUrl?: string | null;
   /** Refresh-token id (only present on refresh tokens). */
   jti?: string;
 }

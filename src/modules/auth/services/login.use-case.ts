@@ -145,6 +145,7 @@ export class LoginUseCase {
         displayName: resolved.profile.displayName ?? null,
         dateOfBirth: resolved.profile.dateOfBirth ?? null,
         gender: resolved.profile.gender ?? null,
+        pictureUrl: resolved.profile.pictureUrl ?? null,
       },
       {
         loginTimeoutMinutes: effectiveLoginTimeoutMinutes,

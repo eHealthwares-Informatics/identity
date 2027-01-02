@@ -218,6 +218,7 @@ export class ShopperAuthService {
         permissions,
         phone: user.phone,
         email: user.email ?? user.id,
+        pictureUrl: user.profile.pictureUrl ?? null,
       },
       {
         loginTimeoutMinutes: user.loginTimeoutMinutes ?? undefined,

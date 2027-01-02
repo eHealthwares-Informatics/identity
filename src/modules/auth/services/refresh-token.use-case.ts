@@ -75,6 +75,7 @@ export class RefreshTokenUseCase {
         firstName: user.profile.firstName ?? null,
         lastName: user.profile.lastName ?? null,
         displayName: user.profile.displayName ?? null,
+        pictureUrl: user.profile.pictureUrl ?? null,
       },
       {
         loginTimeoutMinutes: user.loginTimeoutMinutes ?? undefined,

@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsArray,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -43,6 +44,30 @@ export class RegisterDto {
   @IsOptional()
   @IsString()
   email?: string;
+
+  @ApiPropertyOptional({
+    example: 'Nigeria — MBBS',
+    description: 'Clinician qualification / profession used to assign the onboarding role',
+  })
+  @IsOptional()
+  @IsString()
+  qualification?: string;
+
+  @ApiPropertyOptional({
+    example: 'Doctor',
+    description: 'Clinician profession derived from certifications',
+  })
+  @IsOptional()
+  @IsString()
+  clinicalProfession?: string;
+
+  @ApiPropertyOptional({
+    type: [Object],
+    description: 'Certifications collected during clinician sign-up',
+  })
+  @IsOptional()
+  @IsArray()
+  certifications?: Array<Record<string, unknown>>;
 
   @ApiPropertyOptional({ example: '123456', description: 'Email verification code' })
   @IsOptional()

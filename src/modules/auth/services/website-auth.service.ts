@@ -1134,6 +1134,7 @@ export class WebsiteAuthService {
         displayName: user.profile.displayName ?? null,
         dateOfBirth: user.profile.dateOfBirth ?? null,
         gender: user.profile.gender ?? null,
+        pictureUrl: user.profile.pictureUrl ?? null,
       },
       {
         loginTimeoutMinutes: user.loginTimeoutMinutes ?? undefined,

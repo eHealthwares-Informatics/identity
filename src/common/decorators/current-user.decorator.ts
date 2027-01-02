@@ -18,6 +18,7 @@ export type RequestUser = {
   displayName?: string | null;
   dateOfBirth?: string | null;
   gender?: string | null;
+  pictureUrl?: string | null;
 };
 
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): RequestUser => {

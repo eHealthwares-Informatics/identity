@@ -100,6 +100,49 @@ export class RegisterUseCase {
     );
   }
 
+  /**
+   * Derive the identity role for a clinician from their certifications.
+   * Falls back to website_user when the profession cannot be determined (or
+   * the professional role is not configured for the organisation).
+   */
+  private resolveSignupRoleCode(payload: RegisterDto): string | null {
+    const profession = String(payload.clinicalProfession ?? '').trim().toLowerCase();
+    if (profession === 'doctor') return 'doctor';
+    if (profession === 'nurse') return 'nurse';
+    if (profession === 'pharmacist') return 'pharmacist';
+    if (profession === 'laboratory technician') return 'lis_technician';
+    if (profession === 'dietician') return 'emr_clinician';
+
+    const certificationText = (payload.certifications ?? [])
+      .flatMap((certificate) => [
+        certificate.qualification,
+        certificate.name,
+        certificate.type,
+        certificate.customType,
+        certificate.licenceNumber,
+      ])
+      .filter((value): value is string => typeof value === 'string' && value.trim() !== '')
+      .join(' ');
+    const text = `${payload.qualification ?? ''} ${certificationText}`
+      .trim()
+      .toLowerCase();
+    if (!text) return null;
+    if (/\bnurs|\bmidwif|\brn\b|\brm\b/.test(text)) return 'nurse';
+    if (/pharm/.test(text)) return 'pharmacist';
+    if (/laborator|\bmls\b|\bbmls\b|\bmlscn\b|biomedical scientist/.test(text)) {
+      return 'lis_technician';
+    }
+    if (/diet/.test(text)) return 'emr_clinician';
+    if (
+      /\bmbbs\b|\bmbchb\b|\bmbbch\b|\bbds\b|\bmd\b|doctor|fwacp|fmcp|mrcp|mrcs|mrcgp|frcp|mmed|fcpsa|\bfcp\b|mgcp|medical degree/.test(
+        text,
+      )
+    ) {
+      return 'doctor';
+    }
+    return null;
+  }
+
   private summarizeUser(user: User | null) {
     if (!user) return null;
     return {
@@ -256,8 +299,24 @@ export class RegisterUseCase {
       }
     }
 
-    const roleCodes = ['website_user'];
-    const roles = await this.roleRepository.listByCodes(roleCodes, defaultOrgId);
+    const professionalRoleCode = this.resolveSignupRoleCode(payload);
+    const professionalRoles = professionalRoleCode
+      ? await this.roleRepository.listByCodes([professionalRoleCode], defaultOrgId)
+      : [];
+    const resolvedProfessionalRole =
+      professionalRoleCode && professionalRoles.length === 1
+        ? professionalRoleCode
+        : null;
+    let roleCodes = resolvedProfessionalRole
+      ? [resolvedProfessionalRole]
+      : ['website_user'];
+    let roles = resolvedProfessionalRole
+      ? professionalRoles
+      : await this.roleRepository.listByCodes(roleCodes, defaultOrgId);
+    if (roles.length !== roleCodes.length) {
+      roleCodes = ['website_user'];
+      roles = await this.roleRepository.listByCodes(roleCodes, defaultOrgId);
+    }
     if (roles.length !== roleCodes.length) {
       throw new BadRequestException('Website user role not configured');
     }
@@ -279,9 +338,25 @@ export class RegisterUseCase {
       ...verification,
     };
 
+    let assignedRoleCodes = activeExisting?.roleCodes?.length
+      ? [...activeExisting.roleCodes]
+      : roleCodes;
+    if (
+      activeExisting?.roleCodes?.length &&
+      resolvedProfessionalRole &&
+      !assignedRoleCodes.includes(resolvedProfessionalRole)
+    ) {
+      assignedRoleCodes.push(resolvedProfessionalRole);
+    }
     const assignedRoles = activeExisting?.roleCodes?.length
-      ? { roleCodes: activeExisting.roleCodes, roles: activeExisting.roles }
-      : { roleCodes, roles };
+      ? {
+          roleCodes: assignedRoleCodes,
+          roles:
+            assignedRoleCodes.length === activeExisting.roleCodes.length
+              ? activeExisting.roles
+              : await this.roleRepository.listByCodes(assignedRoleCodes, defaultOrgId),
+        }
+      : { roleCodes: assignedRoleCodes, roles };
 
     const user = baseExisting
       ? new User(
@@ -327,6 +402,14 @@ export class RegisterUseCase {
 
     // Provision the conversation participant for the new clinician. Best-effort:
     // chat identity provisioning must not fail account creation.
+    const participantRole =
+      resolvedProfessionalRole === 'doctor'
+        ? 'doctor'
+        : resolvedProfessionalRole === 'nurse'
+          ? 'nurse'
+          : resolvedProfessionalRole
+            ? 'agent'
+            : 'patient';
     await this.conversationClient.createParticipant({
       userId: created.id,
       externalId: created.id,
@@ -334,7 +417,10 @@ export class RegisterUseCase {
       lastName: profile.lastName ?? undefined,
       email: created.email,
       phone: created.phone,
-      metadata: { role: 'doctor' },
+      metadata: {
+        role: participantRole,
+        ...(pictureUrl ? { pictureUrl } : {}),
+      },
     });
 
     return this.loginUseCase.execute({ username, password: payload.password });

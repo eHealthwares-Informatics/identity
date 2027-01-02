@@ -15,6 +15,8 @@ import { ListUsersUseCase } from '../services/list-users.use-case';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import type { RequestUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
+import { Permissions } from '../../../common/decorators/permissions.decorator';
+import { PermissionsGuard } from '../../../common/guards/permissions.guard';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../common/guards/roles.guard';
 import { USER_REPOSITORY } from '../../auth/services/identity.di-tokens';
@@ -27,7 +29,7 @@ type UsersListResponse = {
 
 @ApiTags('users')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PermissionsGuard)
 @Controller('users')
 export class UsersController {
   constructor(
@@ -69,7 +71,7 @@ export class UsersController {
   }
 
   @Post()
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.user.create')
   @ApiOperation({ summary: 'Create a user account' })
   async create(@Body() payload: CreateUserDto, @CurrentUser() currentUser: RequestUser): Promise<UserResponseDto> {
     this.logger.log(
@@ -117,7 +119,7 @@ export class UsersController {
   }
 
   @Get()
-  @Roles('admin', 'super_admin', 'auditor')
+  @Permissions('rxsoft.identity.user.read')
   @ApiOperation({ summary: 'List users with pagination' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: 'Page number (1-based)' })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 20, description: 'Items per page' })
@@ -142,7 +144,7 @@ export class UsersController {
   }
 
   @Get(':id')
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.user.read')
   @ApiOperation({ summary: 'Get user by ID' })
   async getById(@Param('id') id: string, @CurrentUser() currentUser: RequestUser): Promise<UserResponseDto> {
     // Scope by the caller's organisation; a super admin (blank org) may read
@@ -197,7 +199,7 @@ export class UsersController {
   }
 
   @Put(':id')
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.user.update')
   @ApiOperation({ summary: 'Update a user' })
   async update(
     @Param('id') id: string,
@@ -220,7 +222,7 @@ export class UsersController {
   }
 
   @Patch(':id')
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.user.update')
   @ApiOperation({ summary: 'Partially update a user' })
   async patch(
     @Param('id') id: string,
@@ -243,7 +245,7 @@ export class UsersController {
   }
 
   @Delete(':id')
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.user.delete')
   @ApiOperation({ summary: 'Delete a user' })
   async delete(@Param('id') id: string, @CurrentUser() currentUser: RequestUser): Promise<void> {
     this.logger.log(
@@ -261,7 +263,7 @@ export class UsersController {
   }
 
   @Patch(':userId/roles')
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.user.update')
   @ApiOperation({ summary: 'Assign role to user' })
   async assignRole(
     @Param('userId') userId: string,

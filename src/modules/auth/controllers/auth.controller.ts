@@ -78,6 +78,7 @@ class MeResponse {
   @ApiPropertyOptional({ nullable: true, example: '1990-04-18' })
   dateOfBirth?: string | null;
   @ApiPropertyOptional({ nullable: true }) gender?: string | null;
+  @ApiPropertyOptional({ nullable: true }) pictureUrl?: string | null;
   @ApiProperty() roles!: string[];
   @ApiProperty() permissions!: string[];
   @ApiProperty() modules!: ModuleInfoDto[];
@@ -459,6 +460,7 @@ export class AuthController {
       displayName: currentUser.displayName ?? null,
       dateOfBirth: currentUser.dateOfBirth ?? null,
       gender: currentUser.gender ?? null,
+      pictureUrl: currentUser.pictureUrl ?? null,
       roles: currentUser.roles,
       permissions: currentUser.permissions,
       modules: getUserModules(currentUser.permissions, currentUser.roles),

@@ -49,7 +49,17 @@ describe('AuthController.me (rxsoft-qa#800)', () => {
       username: 'owner',
       roles: ['admin'],
       permissions: ['rxsoft.catalog'],
+      pictureUrl: null,
     });
     expect(Array.isArray(result.modules)).toBe(true);
+  });
+
+  it('returns the profile picture url as the user display picture', () => {
+    const result = controller.me({
+      ...requestUser,
+      pictureUrl: 'https://cdn.example.com/avatar.png',
+    });
+
+    expect(result.pictureUrl).toBe('https://cdn.example.com/avatar.png');
   });
 });

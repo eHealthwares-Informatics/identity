@@ -39,7 +39,7 @@ export class RolesController {
   private readonly logger: Logger;
 
   @Post()
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.role.create')
   @ApiOperation({ summary: 'Create a role' })
   async create(@Body() payload: CreateRoleDto, @CurrentUser() currentUser: RequestUser): Promise<RoleResponseDto> {
     this.logger.log(
@@ -66,7 +66,7 @@ export class RolesController {
   }
 
   @Get()
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.role.read')
   @ApiOperation({ summary: 'List all roles' })
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1, description: 'Page number (1-based)' })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 100, description: 'Items per page' })
@@ -112,7 +112,7 @@ export class RolesController {
   }
 
   @Get(':id')
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.role.read')
   @ApiOperation({ summary: 'Get a role by ID' })
   async getById(@Param('id') id: string, @CurrentUser() currentUser: RequestUser): Promise<RoleResponseDto> {
     this.logger.debug(`Get role: id=${id} organizationId=${currentUser.organizationId ?? null}`);
@@ -159,7 +159,7 @@ export class RolesController {
   }
 
   @Delete(':id')
-  @Roles('admin', 'super_admin')
+  @Permissions('rxsoft.identity.role.delete')
   @ApiOperation({ summary: 'Delete a role' })
   async delete(@Param('id') id: string, @CurrentUser() currentUser: RequestUser): Promise<void> {
     this.logger.log(

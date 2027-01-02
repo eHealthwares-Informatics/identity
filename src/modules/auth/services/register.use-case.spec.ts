@@ -19,7 +19,9 @@ function makeUseCase(options: {
     create: jest.fn(async (user: User) => user),
   };
   const roleRepository = {
-    listByCodes: jest.fn().mockResolvedValue([ROLE]),
+    listByCodes: jest.fn(async (codes: string[]) =>
+      codes.map((code) => ({ ...ROLE, code })),
+    ),
   };
   const passwordHasher = {
     hash: jest.fn().mockResolvedValue('hashed-password'),
@@ -165,6 +167,60 @@ describe('RegisterUseCase', () => {
     expect(saved.username).toBe('john.doe');
     expect(saved.phone).toBe('08030000000');
     expect(saved.profile).toMatchObject({ firstName: 'John', lastName: 'Doe' });
+  });
+
+  it.each([
+    ['Nigeria — MBBS', 'doctor', 'doctor'],
+    ['Nigeria — RN', 'nurse', 'nurse'],
+    ['Nigeria — PharmD', 'pharmacist', 'agent'],
+    ['BMLS', 'lis_technician', 'agent'],
+  ])(
+    'assigns the profession role from certification %s',
+    async (qualification, expectedRole, participantRole) => {
+      const { useCase, userRepository, conversationClient } = makeUseCase();
+
+      await useCase.execute({
+        ...payload,
+        qualification,
+        certifications: [{ qualification, type: 'other' }],
+        pictureUrl: 'https://cdn.example.com/avatar.png',
+      } as never);
+
+      const created = userRepository.create.mock.calls[0][0] as User;
+      expect(created.roleCodes).toEqual([expectedRole]);
+      expect(conversationClient.createParticipant).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: {
+            role: participantRole,
+            pictureUrl: 'https://cdn.example.com/avatar.png',
+          },
+        }),
+      );
+    },
+  );
+
+  it('derives the profession from the EMR clinicalProfession field', async () => {
+    const { useCase, userRepository } = makeUseCase();
+
+    await useCase.execute({
+      ...payload,
+      clinicalProfession: 'Laboratory Technician',
+    } as never);
+
+    const created = userRepository.create.mock.calls[0][0] as User;
+    expect(created.roleCodes).toEqual(['lis_technician']);
+  });
+
+  it('falls back to website_user when no profession can be determined', async () => {
+    const { useCase, userRepository } = makeUseCase();
+
+    await useCase.execute({
+      ...payload,
+      certifications: [{ qualification: 'BSc' }],
+    } as never);
+
+    const created = userRepository.create.mock.calls[0][0] as User;
+    expect(created.roleCodes).toEqual(['website_user']);
   });
 
   it('persists a supplied display picture pictureUrl and keeps it on later upserts', async () => {
